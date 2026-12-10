@@ -35,10 +35,7 @@ dotnet run --launch-profile http        # http://localhost:5080
 
 ### 1. Sunucu hazırlığı
 
-1. **.NET 10 ASP.NET Core Runtime** kurun ([Microsoft talimatları](https://learn.microsoft.com/dotnet/core/install/linux)):
-   ```bash
-   sudo apt install -y aspnetcore-runtime-10.0     # veya dotnet-install.sh ile
-   ```
+1. Sunucuya .NET kurmak gerekmez: paket .NET'i içinde taşır (self-contained, linux-x64).
 2. aaPanel → **App Store** bölümünden **PostgreSQL Manager** ve **Nginx** kurun.
 3. PostgreSQL'de veritabanını ve kullanıcısını oluşturun:
    ```sql
@@ -52,15 +49,16 @@ Kendi bilgisayarınızda:
 
 ```bash
 cd AslanElektrik.Web
-dotnet publish -c Release -o ../publish
+dotnet publish -c Release -r linux-x64 --self-contained true -o ../publish
 ```
 
-`publish/` klasörünün içeriğini sunucuda `/www/wwwroot/aslanelektrik/app` klasörüne yükleyin. aaPanel → Files ile ya da `scp`/`rsync` ile yükleyebilirsiniz.
+`publish/` klasörünün içeriğini (zip yapıp)  sunucuda `/www/wwwroot/aslanelektrik/app` klasörüne yükleyin. aaPanel → Files ile ya da `scp`/`rsync` ile yükleyebilirsiniz.
 
 Yüklenen dosyalar ve belgeler kod klasöründen ayrı bir yerde durmalı. Böylece güncelleme sırasında silinmezler:
 
 ```bash
 mkdir -p /www/wwwroot/aslanelektrik/data/uploads
+chmod +x /www/wwwroot/aslanelektrik/app/AslanElektrik.Web
 chown -R www:www /www/wwwroot/aslanelektrik
 ```
 
@@ -75,7 +73,7 @@ After=network.target postgresql.service
 
 [Service]
 WorkingDirectory=/www/wwwroot/aslanelektrik/app
-ExecStart=/usr/bin/dotnet /www/wwwroot/aslanelektrik/app/AslanElektrik.Web.dll
+ExecStart=/www/wwwroot/aslanelektrik/app/AslanElektrik.Web
 Restart=always
 RestartSec=5
 User=www
@@ -138,7 +136,7 @@ Telefon kamerasıyla barkod okuma **yalnızca HTTPS'te** çalışır.
 ## Güncelleme
 
 ```bash
-dotnet publish -c Release -o ../publish      # yerelde
+dotnet publish -c Release -r linux-x64 --self-contained true -o ../publish      # yerelde
 # publish/ içeriğini sunucudaki app/ klasörüne yükleyin (data/ klasörüne dokunmayın)
 sudo systemctl restart aslanelektrik
 ```
