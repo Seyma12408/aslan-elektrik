@@ -1,0 +1,115 @@
+@inject AslanElektrik.Web.Data.AppDbContext Db
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Xsrf
+@using Microsoft.EntityFrameworkCore
+@{
+    var path = Context.Request.Path.Value ?? "/panel";
+    var isAdmin = User.IsInRole(Roles.Yonetici);
+    var newRequests = await Db.ContactRequests.CountAsync(r => r.Status == RequestStatus.Yeni);
+    var unassigned = await Db.Jobs.CountAsync(j => j.Status == JobStatus.Bekliyor);
+    var me = await Db.Users.Where(u => u.UserName == User.Identity!.Name).Select(u => new { u.FullName, u.UserName, u.Color }).FirstOrDefaultAsync();
+    var initials = string.Concat((me?.FullName ?? me?.UserName ?? "?").Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => p[0])).ToUpperInvariant();
+    string Active(string prefix, bool exact = false) =>
+        (exact ? path.TrimEnd('/') == prefix : path == prefix || path.StartsWith(prefix + "/")) ? "is-active" : "";
+    var title = ViewData["Title"] as string ?? "Panel";
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="csrf" content="@Xsrf.GetAndStoreTokens(Context).RequestToken" />
+    <title>@title · Aslaneroğlu Panel</title>
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="stylesheet" href="/tema/css/font-awesome-all.css" />
+    <link rel="stylesheet" href="/css/panel.css" asp-append-version="true" />
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body class="@(ViewData["BodyClass"])">
+<div class="vp">
+    <aside class="vp-side" id="vpSide">
+        <a class="vp-brand" href="/panel">
+            <img src="/img/logo-256.png" alt="" width="40" height="40" />
+            <span><strong>ASLANEROĞLU</strong><small>Yönetim Paneli</small></span>
+        </a>
+        <nav class="vp-nav">
+            <div class="vp-nav__group">Operasyon</div>
+            <a class="@Active("/panel", true)" href="/panel"><i class="fas fa-th-large"></i>Genel Bakış</a>
+            <a class="@Active("/panel/takvim")" href="/panel/takvim"><i class="far fa-calendar-alt"></i>Takvim & Sevkiyat
+                @if (unassigned > 0) { <em class="vp-badge" title="Atanmamış iş">@unassigned</em> }</a>
+            <a class="@Active("/panel/isler")" href="/panel/isler"><i class="fas fa-clipboard-list"></i>İş Emirleri</a>
+            <a class="@Active("/panel/harita")" href="/panel/harita"><i class="fas fa-map-marked-alt"></i>Saha Haritası</a>
+            <a class="@Active("/panel/talepler")" href="/panel/talepler"><i class="fas fa-inbox"></i>Talepler
+                @if (newRequests > 0) { <em class="vp-badge vp-badge--hot">@newRequests</em> }</a>
+
+            <div class="vp-nav__group">Ticari</div>
+            <a class="@Active("/panel/teklifler")" href="/panel/teklifler"><i class="fas fa-file-invoice"></i>Teklif & Fatura</a>
+            <a class="@Active("/panel/musteriler")" href="/panel/musteriler"><i class="fas fa-address-card"></i>Müşteriler</a>
+            <a class="@Active("/panel/stok")" href="/panel/stok"><i class="fas fa-boxes"></i>Stok & Malzeme</a>
+
+            <div class="vp-nav__group">Kontrol</div>
+            <a class="@Active("/panel/uyum")" href="/panel/uyum"><i class="fas fa-hard-hat"></i>Güvenlik & Uyum</a>
+            <a class="@Active("/panel/raporlar")" href="/panel/raporlar"><i class="fas fa-chart-bar"></i>Raporlar</a>
+
+            <div class="vp-nav__group">Yönetim</div>
+            <a class="@Active("/panel/site")" href="/panel/site"><i class="fas fa-globe"></i>Web Sitesi</a>
+            @if (isAdmin)
+            {
+                <a class="@Active("/panel/ekip")" href="/panel/ekip"><i class="fas fa-users-cog"></i>Ekip & Yetkiler</a>
+            }
+        </nav>
+        <div class="vp-side__foot">
+            <a href="/depo" target="_blank"><i class="fas fa-barcode"></i>Depo & Saha Uygulaması</a>
+            <a href="/" target="_blank"><i class="fas fa-external-link-alt"></i>Siteyi görüntüle</a>
+        </div>
+    </aside>
+    <div class="vp-scrim" data-side-close></div>
+
+    <div class="vp-main">
+        <header class="vp-top">
+            <button class="vp-burger" type="button" data-side-open aria-label="Menü"><i class="fas fa-bars"></i></button>
+            <form class="vp-search" action="/panel/ara" method="get" role="search">
+                <i class="fas fa-search"></i>
+                <input name="q" placeholder="İş no, müşteri, telefon, ürün veya barkod ara…" value="@Context.Request.Query["q"]" autocomplete="off" />
+            </form>
+            <div class="vp-top__actions">
+                <div class="vp-dd">
+                    <button class="btn btn--primary" type="button" data-dd><i class="fas fa-plus"></i><span>Yeni</span></button>
+                    <div class="vp-dd__menu">
+                        <a href="/panel/isler/yeni"><i class="fas fa-clipboard-list"></i>İş emri</a>
+                        <a href="/panel/teklifler/yeni"><i class="fas fa-file-invoice"></i>Teklif</a>
+                        <a href="/panel/musteriler/yeni"><i class="fas fa-address-card"></i>Müşteri</a>
+                        <a href="/panel/stok/urun/yeni"><i class="fas fa-box"></i>Ürün</a>
+                    </div>
+                </div>
+                <div class="vp-dd">
+                    <button class="vp-user" type="button" data-dd>
+                        <span class="avatar" style="--c:@(me?.Color ?? "#2563eb")">@initials</span>
+                        <span class="vp-user__name">@(me?.FullName ?? User.Identity!.Name)<small>@(isAdmin ? "Yönetici" : "Ofis")</small></span>
+                        <i class="fas fa-chevron-down"></i>
+                    </button>
+                    <div class="vp-dd__menu vp-dd__menu--right">
+                        <a href="/panel/profil"><i class="fas fa-key"></i>Şifremi değiştir</a>
+                        <form action="/panel/cikis" method="post">@Html.AntiForgeryToken()<button type="submit"><i class="fas fa-sign-out-alt"></i>Çıkış yap</button></form>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main class="vp-content">
+            @if (TempData["Success"] is string ok)
+            {
+                <div class="flash flash--ok" role="status"><i class="fas fa-check-circle"></i>@ok<button type="button" data-dismiss aria-label="Kapat">×</button></div>
+            }
+            @if (TempData["Error"] is string err)
+            {
+                <div class="flash flash--err" role="alert"><i class="fas fa-exclamation-triangle"></i>@err<button type="button" data-dismiss aria-label="Kapat">×</button></div>
+            }
+            @RenderBody()
+        </main>
+    </div>
+</div>
+<script src="/js/panel.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

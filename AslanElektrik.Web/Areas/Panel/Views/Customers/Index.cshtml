@@ -1,0 +1,44 @@
+@model List<AslanElektrik.Web.Areas.Panel.Controllers.CustomerRow>
+@{ var pager = ((int, int))ViewData["Pager"]!; var type = ViewData["Type"] as CustomerType?; }
+<div class="page-head">
+    <div><h1>Müşteriler</h1><p>@ViewData["Total"] kayıtlı müşteri</p></div>
+    <div class="page-head__actions">
+        <a class="btn" href="/panel/musteriler/csv"><i class="fas fa-file-csv"></i>CSV</a>
+        <a class="btn btn--primary" href="/panel/musteriler/yeni"><i class="fas fa-plus"></i>Yeni müşteri</a>
+    </div>
+</div>
+<form class="filters" method="get">
+    <input class="input" type="search" name="q" value="@ViewData["Q"]" placeholder="Ad, telefon, adres, ilçe…" />
+    <select class="select" name="tip" data-autosubmit>
+        <option value="">Bireysel + kurumsal</option>
+        <option value="Bireysel" selected="@(type == CustomerType.Bireysel)">Bireysel</option>
+        <option value="Kurumsal" selected="@(type == CustomerType.Kurumsal)">Kurumsal</option>
+    </select>
+    <button class="btn"><i class="fas fa-search"></i>Ara</button>
+</form>
+<div class="card">
+    @if (Model.Count == 0)
+    {
+        <div class="empty"><i class="fas fa-address-card"></i><strong>Müşteri bulunamadı</strong><a href="/panel/musteriler/yeni">Yeni müşteri ekleyin</a></div>
+    }
+    else
+    {
+        <div class="table-wrap"><table class="table">
+            <thead><tr><th>Müşteri</th><th>Telefon</th><th>Adres</th><th class="right">İş</th><th>Son iş</th></tr></thead>
+            <tbody>
+                @foreach (var r in Model)
+                {
+                    <tr>
+                        <td><a class="row-link" href="/panel/musteriler/@r.Customer.Id">@r.Customer.Name</a>
+                            @if (r.Customer.Type == CustomerType.Kurumsal) { <span class="chip chip--slate chip--plain" style="margin-left:6px">Kurumsal</span> }</td>
+                        <td class="nowrap">@if (r.Customer.Phone != null) { <a href="@Tr.TelHref(r.Customer.Phone)">@r.Customer.Phone</a> }</td>
+                        <td class="small">@r.Customer.Address @(r.Customer.District is null ? "" : "· " + r.Customer.District)</td>
+                        <td class="right">@r.Jobs</td>
+                        <td class="nowrap small">@Tr.Date(r.LastJob)</td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+        <partial name="_Pager" model="pager" />
+    }
+</div>

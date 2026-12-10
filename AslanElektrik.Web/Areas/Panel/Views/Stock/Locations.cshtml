@@ -1,0 +1,42 @@
+@model List<StockLocation>
+@{ var users = (List<AppUser>)ViewData["Users"]!; var counts = (Dictionary<int, int>)ViewData["Counts"]!; }
+<div class="page-head">
+    <div><h1>Depo & araçlar</h1><p>Malzeme depoda ve servis araçlarında ayrı ayrı izlenir</p></div>
+    <div class="page-head__actions"><button class="btn btn--primary" data-dialog="#locDlg" data-fill-id="" data-fill-name="" data-fill-kind="Arac" data-fill-plate="" data-fill-vehicle="" data-fill-assigned-user-id="" data-fill-sort="0" data-fill-is-active="true"><i class="fas fa-plus"></i>Yeni stok yeri</button></div>
+</div>
+<partial name="_Tabs" />
+<div class="grid grid-3">
+    @foreach (var l in Model)
+    {
+        <div class="card" style="@(l.IsActive ? "" : "opacity:.55")">
+            <div class="card__head">
+                <h2><i class="fas @(l.Kind == LocationKind.Arac ? "fa-truck" : "fa-warehouse")"></i>@l.Name</h2>
+                <button class="btn btn--sm" data-dialog="#locDlg" data-fill-id="@l.Id" data-fill-name="@l.Name" data-fill-kind="@l.Kind" data-fill-plate="@l.Plate" data-fill-vehicle="@l.Vehicle"
+                        data-fill-assigned-user-id="@l.AssignedUserId" data-fill-sort="@l.Sort" data-fill-is-active="@(l.IsActive ? "true" : "false")"><i class="fas fa-pen"></i></button>
+            </div>
+            <div class="card__body">
+                <dl class="dl">
+                    <dt>Tür</dt><dd>@Tr.Label(l.Kind)@(l.IsActive ? "" : " (pasif)")</dd>
+                    @if (l.Kind == LocationKind.Arac) { <dt>Araç</dt><dd>@l.Plate @l.Vehicle</dd> }
+                    <dt>Sorumlu</dt><dd>@(l.AssignedUser?.DisplayName ?? "—")</dd>
+                    <dt>Ürün çeşidi</dt><dd>@counts.GetValueOrDefault(l.Id)</dd>
+                </dl>
+                <a class="small" href="/panel/stok/hareketler?konum=@l.Id">Hareketleri gör →</a>
+            </div>
+        </div>
+    }
+</div>
+<dialog class="modal" id="locDlg">
+    <div class="modal__head"><h3>Stok yeri</h3><button type="button" data-close aria-label="Kapat">×</button></div>
+    <form method="post" action="/panel/stok/konumlar" class="modal__body form-grid">
+        <input type="hidden" name="id" />
+        <label class="field span-8"><span>Ad</span><input name="name" required maxlength="100" placeholder="ör. Servis aracı 1" /></label>
+        <label class="field span-4"><span>Tür</span><select name="kind"><option value="Depo">Depo</option><option value="Arac">Servis aracı</option></select></label>
+        <label class="field span-4"><span>Plaka</span><input name="plate" maxlength="20" placeholder="01 ABC 123" /></label>
+        <label class="field span-8"><span>Araç</span><input name="vehicle" maxlength="100" placeholder="Marka / model" /></label>
+        <label class="field span-8"><span>Sorumlu teknisyen</span><select name="assignedUserId"><option value="">—</option>@foreach (var u in users) { <option value="@u.Id">@u.DisplayName</option> }</select></label>
+        <label class="field span-4"><span>Sıra</span><input name="sort" type="number" value="0" /></label>
+        <label class="check"><input type="checkbox" name="isActive" value="true" checked /><input type="hidden" name="isActive" value="false" /> Etkin</label>
+        <div class="form-actions"><button type="button" class="btn" data-close>Vazgeç</button><button class="btn btn--primary">Kaydet</button></div>
+    </form>
+</dialog>

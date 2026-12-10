@@ -1,0 +1,58 @@
+@{
+    var S = Html.Settings();
+    ViewData["Title"] = "Hakkımızda";
+    var services = (List<SiteService>)ViewBag.Services;
+}
+<partial name="_PageHeader" model='("Hakkımızda", (string?)null, (string?)null)' />
+<section class="ae-detail">
+    <div class="container">
+        <div class="row g-5 align-items-center">
+            <div class="col-lg-5">
+                <div class="ae-about-visual">
+                    @if (!string.IsNullOrEmpty(S.Get("about_image_1")))
+                    {
+                        <img class="ae-about-visual__photo" src="@S.Get("about_image_1")" alt="@S.Get("site_name")">
+                    }
+                    <div class="ae-about-visual__badge"><img src="/img/logo.png" alt="@S.Get("site_name") logosu"></div>
+                </div>
+            </div>
+            <div class="col-lg-7">
+                <div class="section-title text-left">
+                    <h6 class="section-title__tagline"><span class="section-title__tagline-border"></span>@S.Get("site_name")</h6>
+                    <h3 class="section-title__title">@S.Get("about_title")</h3>
+                </div>
+                <div class="ae-prose">@Html.Raw(Tr.Paragraphs(S.Get("about_text")))</div>
+                <div class="ae-owner">
+                    <img src="/img/logo-256.png" alt="">
+                    <div><strong>@S.Get("owner_name")</strong><span>Firma sahibi · Elektrik ustası</span></div>
+                    <a class="thm-btn" href="@Tr.TelHref(S.Get("phone"))"><i class="fas fa-phone-alt"></i> @S.Get("phone")</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+<section class="ae-values">
+    <div class="container">
+        <div class="row g-4">
+            <div class="col-md-6 col-lg-3"><div class="ae-value"><span class="icon-certified"></span><h4>Yönetmeliğe uygun</h4><p>Doğru kablo kesiti, topraklama ve kaçak akım koruması.</p></div></div>
+            <div class="col-md-6 col-lg-3"><div class="ae-value"><span class="icon-clock"></span><h4>Zamanında</h4><p>Randevuya sadık, arızalara aynı gün müdahale.</p></div></div>
+            <div class="col-md-6 col-lg-3"><div class="ae-value"><span class="icon-affordable-price"></span><h4>Şeffaf fiyat</h4><p>Malzeme ve işçilik kalem kalem; sürpriz maliyet yok.</p></div></div>
+            <div class="col-md-6 col-lg-3"><div class="ae-value"><span class="icon-like"></span><h4>Temiz teslim</h4><p>İş bitince alan temiz, devreler etiketli, ölçümler raporlu.</p></div></div>
+        </div>
+    </div>
+</section>
+<section class="ae-detail ae-detail--tight">
+    <div class="container">
+        <div class="section-title text-center">
+            <h6 class="section-title__tagline"><span class="section-title__tagline-border"></span>Hizmetlerimiz</h6>
+            <h3 class="section-title__title">Neler yapıyoruz?</h3>
+        </div>
+        <div class="ae-chip-list">
+            @foreach (var sv in services)
+            {
+                <a href="/hizmetler/@sv.Slug"><span class="@sv.Icon"></span> @sv.Title</a>
+            }
+        </div>
+    </div>
+</section>
+<partial name="_CtaBand" />

@@ -1,0 +1,59 @@
+@{
+    var S = Html.Settings();
+    ViewData["Title"] = "İletişim";
+    var services = (List<SiteService>)ViewBag.Services;
+    var selected = ViewBag.Selected as string;
+}
+<partial name="_PageHeader" model='("İletişim & Teklif", (string?)null, (string?)null)' />
+<section class="ae-detail">
+    <div class="container">
+        <div class="row g-5">
+            <div class="col-lg-5">
+                <div class="section-title text-left">
+                    <h6 class="section-title__tagline"><span class="section-title__tagline-border"></span>Bize ulaşın</h6>
+                    <h3 class="section-title__title">Ücretsiz keşif ve teklif için</h3>
+                </div>
+                <p class="ae-lead">Formu doldurun, sizi arayalım. Acil durumlarda doğrudan telefonla ulaşın.</p>
+                <ul class="list-unstyled ae-contact-list">
+                    <li><a href="@Tr.TelHref(S.Get("phone"))"><span class="icon-phone-call"></span><div><small>Telefon</small><strong>@S.Get("phone")</strong></div></a></li>
+                    <li><a href="https://wa.me/@S.Get("whatsapp")" target="_blank" rel="noopener"><span class="fab fa-whatsapp"></span><div><small>WhatsApp</small><strong>Mesaj gönderin</strong></div></a></li>
+                    @if (!string.IsNullOrEmpty(S.Get("email")))
+                    {
+                        <li><a href="mailto:@S.Get("email")"><span class="icon-envelope"></span><div><small>E-posta</small><strong>@S.Get("email")</strong></div></a></li>
+                    }
+                    <li><div class="ae-contact-list__static"><span class="icon-location"></span><div><small>Adres</small><strong>@S.Get("address")</strong></div></div></li>
+                    <li><div class="ae-contact-list__static"><span class="icon-clock"></span><div><small>Çalışma saatleri</small><strong>@S.Get("hours")</strong></div></div></li>
+                </ul>
+            </div>
+            <div class="col-lg-7">
+                <form class="ae-form-card" action="/iletisim" method="post">
+                    @Html.AntiForgeryToken()
+                    <input class="ae-hp" name="Website" tabindex="-1" autocomplete="off" aria-hidden="true">
+                    <div class="row g-3">
+                        <div class="col-md-6"><label>Adınız Soyadınız *<input name="Name" required maxlength="100" autocomplete="name"></label></div>
+                        <div class="col-md-6"><label>Telefon *<input name="Phone" type="tel" required maxlength="30" autocomplete="tel" placeholder="05xx xxx xx xx"></label></div>
+                        <div class="col-md-6"><label>E-posta<input name="Email" type="email" maxlength="120" autocomplete="email"></label></div>
+                        <div class="col-md-6">
+                            <label>Hizmet
+                                <select name="Service" class="ignore">
+                                    <option value="">Seçiniz</option>
+                                    @foreach (var sv in services)
+                                    {
+                                        <option selected="@(selected == sv.Title)">@sv.Title</option>
+                                    }
+                                    <option>Diğer</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div class="col-12"><label>Mesajınız<textarea name="Message" rows="5" maxlength="3000" placeholder="Yapılacak işi kısaca anlatın, adres / ilçe bilgisi ekleyin."></textarea></label></div>
+                        <div class="col-12"><label class="ae-check"><input type="checkbox" name="Urgent" value="true"> Acil arıza (elektrik kesik / kaçak / yanık kokusu)</label></div>
+                        <div class="col-12"><button class="thm-btn" type="submit">Gönder<span class="icon-arrow-right"></span></button></div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <div class="ae-map ae-map--wide">
+            <iframe title="Harita" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=@Uri.EscapeDataString(S.Get("address"))&output=embed"></iframe>
+        </div>
+    </div>
+</section>

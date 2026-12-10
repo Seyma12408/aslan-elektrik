@@ -1,0 +1,373 @@
+@{
+    var S = Html.Settings();
+    var title = ViewData["Title"] as string;
+    var pageTitle = string.IsNullOrEmpty(title) ? $"{S.Get("site_name")} | {S.Get("tagline")}" : $"{title} | {S.Get("site_name")}";
+    var description = ViewData["Description"] as string ?? S.Get("meta_description");
+    var path = Context.Request.Path.Value ?? "/";
+    var services = ViewBag.Services as List<SiteService>;
+    bool Active(string href) => href == "/" ? path == "/" : path.StartsWith(href);
+    var nav = new (string Href, string Label)[] { ("/", "Ana Sayfa"), ("/hakkimizda", "Hakkımızda"), ("/hizmetler", "Hizmetler"), ("/projeler", "Projeler"), ("/iletisim", "İletişim") };
+    var introOn = S.Get("intro_enabled") == "1" && path == "/";
+    var canonical = $"{Context.Request.Scheme}://{Context.Request.Host}{path}";
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@pageTitle</title>
+    <meta name="description" content="@description" />
+    <link rel="canonical" href="@canonical" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="@pageTitle" />
+    <meta property="og:description" content="@description" />
+    <meta property="og:image" content="@($"{Context.Request.Scheme}://{Context.Request.Host}/img/logo.png")" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta name="theme-color" content="#05070c" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
+
+    @if (introOn)
+    {
+        <!-- Açılış animasyonu: sayfa çizilmeden önce karar ver (titreme olmasın) -->
+        <script>
+            (function () {
+                try {
+                    var seen = sessionStorage.getItem('ae-intro');
+                    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    if (!seen && !reduce) document.documentElement.classList.add('ae-intro-on');
+                } catch (e) { }
+            })();
+        </script>
+    }
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400..900;1,700..900&family=Titillium+Web:wght@400;600;700;900&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="/tema/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="/tema/css/animate.min.css" />
+    <link rel="stylesheet" href="/tema/css/custom-animate.css" />
+    <link rel="stylesheet" href="/tema/css/font-awesome-all.css" />
+    <link rel="stylesheet" href="/tema/css/jquery.magnific-popup.css" />
+    <link rel="stylesheet" href="/tema/css/flaticon.css" />
+    <link rel="stylesheet" href="/tema/css/owl.carousel.min.css" />
+    <link rel="stylesheet" href="/tema/css/owl.theme.default.min.css" />
+    <link rel="stylesheet" href="/tema/css/odometer.min.css" />
+    <link rel="stylesheet" href="/tema/css/module-css/slider.css" />
+    <link rel="stylesheet" href="/tema/css/module-css/footer.css" />
+    <link rel="stylesheet" href="/tema/css/module-css/about.css" />
+    <link rel="stylesheet" href="/tema/css/module-css/service.css" />
+    <link rel="stylesheet" href="/tema/css/module-css/counter.css" />
+    <link rel="stylesheet" href="/tema/css/module-css/why-choose.css" />
+    <link rel="stylesheet" href="/tema/css/module-css/project.css" />
+    <link rel="stylesheet" href="/tema/css/module-css/testimonial.css" />
+    <link rel="stylesheet" href="/tema/css/module-css/process.css" />
+    <link rel="stylesheet" href="/tema/css/module-css/contact.css" />
+    <link rel="stylesheet" href="/tema/css/module-css/sliding-text.css" />
+    <link rel="stylesheet" href="/tema/css/module-css/page-header.css" />
+    <link rel="stylesheet" href="/tema/css/module-css/error.css" />
+    <link rel="stylesheet" href="/tema/css/style.css" />
+    <link rel="stylesheet" href="/tema/css/responsive.css" />
+    <link rel="stylesheet" href="/css/aslan.css" asp-append-version="true" />
+
+    <script type="application/ld+json">
+        @Html.Raw(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["@context"] = "https://schema.org",
+            ["@type"] = "Electrician",
+            ["name"] = S.Get("site_name"),
+            ["founder"] = S.Get("owner_name"),
+            ["telephone"] = S.Get("phone"),
+            ["image"] = $"{Context.Request.Scheme}://{Context.Request.Host}/img/logo.png",
+            ["url"] = $"{Context.Request.Scheme}://{Context.Request.Host}/",
+            ["address"] = new Dictionary<string, string> { ["@type"] = "PostalAddress", ["streetAddress"] = S.Get("address"), ["addressLocality"] = "Ceyhan", ["addressRegion"] = "Adana", ["postalCode"] = "01950", ["addressCountry"] = "TR" },
+            ["areaServed"] = S.Get("service_area"),
+            ["openingHours"] = S.Get("hours"),
+        }).Replace("<", "\\u003c"))
+    </script>
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body>
+    @if (introOn)
+    {
+        <!-- ============ Yıldırım açılışı ============ -->
+        <div class="ae-intro" id="aeIntro" aria-hidden="true">
+            <canvas class="ae-intro__bolt" id="aeIntroCanvas"></canvas>
+            <div class="ae-intro__flash"></div>
+            <div class="ae-intro__ring"></div>
+            <div class="ae-intro__ring ae-intro__ring--2"></div>
+            <div class="ae-intro__logo">
+                <img src="/img/logo.png" alt="" width="300" height="300">
+            </div>
+            <div class="ae-intro__name">
+                <strong>ASLANEROĞLU</strong>
+                <span>ELEKTRİK</span>
+            </div>
+            <button class="ae-intro__skip" type="button" id="aeIntroSkip">Geç ›</button>
+        </div>
+    }
+
+    <div class="page-wrapper">
+        <header class="main-header-three">
+            <div class="main-menu-three__top">
+                <div class="container">
+                    <div class="main-menu-three__top-inner">
+                        <ul class="list-unstyled main-menu-three__contact-list">
+                            <li>
+                                <div class="icon"><i class="icon-call"></i></div>
+                                <div class="text"><p><a href="@Tr.TelHref(S.Get("phone"))">@S.Get("phone")</a></p></div>
+                            </li>
+                            <li>
+                                <div class="icon"><i class="icon-location"></i></div>
+                                <div class="text"><p>@S.Get("address")</p></div>
+                            </li>
+                        </ul>
+                        <div class="main-menu-three__top-right">
+                            <p class="ae-top-hours"><i class="icon-clock"></i> @S.Get("hours")</p>
+                            <div class="main-menu-three__social">
+                                @if (!string.IsNullOrEmpty(S.Get("instagram")))
+                                {
+                                    <a href="@S.Get("instagram")" target="_blank" rel="noopener" aria-label="Instagram"><i class="fab fa-instagram"></i></a>
+                                }
+                                @if (!string.IsNullOrEmpty(S.Get("facebook")))
+                                {
+                                    <a href="@S.Get("facebook")" target="_blank" rel="noopener" aria-label="Facebook"><i class="fab fa-facebook"></i></a>
+                                }
+                                <a href="https://wa.me/@S.Get("whatsapp")" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fab fa-whatsapp"></i></a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <nav class="main-menu main-menu-three">
+                <div class="main-menu-three__wrapper">
+                    <div class="container">
+                        <div class="main-menu-three__wrapper-inner">
+                            <div class="main-menu-three__left">
+                                <div class="main-menu-three__logo">
+                                    <a href="/" class="ae-brand" aria-label="@S.Get("site_name") ana sayfa">
+                                        <img src="/img/logo-256.png" alt="@S.Get("site_name") logosu" width="64" height="64">
+                                        <span class="ae-brand__text"><strong>ASLANEROĞLU</strong><span>ELEKTRİK</span></span>
+                                    </a>
+                                </div>
+                            </div>
+                            <div class="main-menu-two__main-menu-box">
+                                <a href="#" class="mobile-nav__toggler" aria-label="Menü"><i class="fa fa-bars"></i></a>
+                                <ul class="main-menu__list">
+                                    @foreach (var (href, label) in nav)
+                                    {
+                                        if (href == "/hizmetler" && services is { Count: > 0 })
+                                        {
+                                            <li class="dropdown @(Active(href) ? "current" : "")">
+                                                <a href="/hizmetler">Hizmetler</a>
+                                                <ul class="shadow-box">
+                                                    <li><a href="/hizmetler">Tüm hizmetler</a></li>
+                                                    @foreach (var sv in services)
+                                                    {
+                                                        <li><a href="/hizmetler/@sv.Slug">@sv.Title</a></li>
+                                                    }
+                                                </ul>
+                                            </li>
+                                        }
+                                        else
+                                        {
+                                            <li class="@(Active(href) ? "current" : "")"><a href="@href">@label</a></li>
+                                        }
+                                    }
+                                </ul>
+                            </div>
+                            <div class="main-menu-three__right">
+                                <a class="ae-header-call" href="@Tr.TelHref(S.Get("phone"))">
+                                    <span class="ae-header-call__icon"><i class="icon-phone-call"></i></span>
+                                    <span class="ae-header-call__text"><small>7/24 arayın</small><strong>@S.Get("phone")</strong></span>
+                                </a>
+                                <div class="main-menu-three__btn-box">
+                                    <a href="/iletisim" class="thm-btn">Teklif Al<span class="icon-arrow-right"></span></a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </nav>
+        </header>
+
+        <div class="stricky-header stricked-menu main-menu main-menu-three">
+            <div class="sticky-header__content"></div>
+        </div>
+
+        @if (TempData["Success"] is string ok)
+        {
+            <div class="ae-toast ae-toast--ok" role="status"><i class="fas fa-check-circle"></i> @ok</div>
+        }
+        @if (TempData["Error"] is string err)
+        {
+            <div class="ae-toast ae-toast--err" role="alert"><i class="fas fa-exclamation-circle"></i> @err</div>
+        }
+
+        @RenderBody()
+
+        <!-- ============ Alt bilgi ============ -->
+        <footer class="site-footer-two">
+            <div class="site-footer-two__shape-1 float-bob-x">
+                <img src="/tema/images/shapes/site-footer-two-shape-1.png" alt="">
+            </div>
+            <div class="container">
+                <div class="site-footer-two__top">
+                    <div class="row">
+                        <div class="col-xl-4 col-lg-6 col-md-6 wow fadeInUp" data-wow-delay="100ms">
+                            <div class="footer-widget-two__column footer-widget-two__about">
+                                <div class="footer-widget-two__logo">
+                                    <a href="/" class="ae-brand ae-brand--light">
+                                        <img src="/img/logo-256.png" alt="" width="72" height="72">
+                                        <span class="ae-brand__text"><strong>ASLANEROĞLU</strong><span>ELEKTRİK</span></span>
+                                    </a>
+                                </div>
+                                <p class="footer-widget-two__about-text">@S.Get("service_area") bölgesinde konut, iş yeri ve sanayi tesislerine güvenli, yönetmeliğe uygun elektrik hizmeti.</p>
+                                <ul class="footer-widget-two__contact list-unstyled">
+                                    <li>
+                                        <div class="icon"><span class="icon-phone-call"></span></div>
+                                        <div class="content">
+                                            <h3>Telefon</h3>
+                                            <p><a href="@Tr.TelHref(S.Get("phone"))">@S.Get("phone")</a></p>
+                                        </div>
+                                    </li>
+                                    <li>
+                                        <div class="icon"><span class="icon-location"></span></div>
+                                        <div class="content">
+                                            <h3>Adres</h3>
+                                            <p>@S.Get("address")</p>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="col-xl-2 col-lg-6 col-md-6 wow fadeInUp" data-wow-delay="200ms">
+                            <div class="footer-widget-two__column footer-widget-two__usefull-link">
+                                <div class="footer-widget-two__title-box">
+                                    <h3 class="footer-widget-two__title">Kurumsal</h3>
+                                </div>
+                                <div class="footer-widget-two__link-box">
+                                    <ul class="footer-widget-two__link list-unstyled">
+                                        @foreach (var (href, label) in nav)
+                                        {
+                                            <li><a href="@href">@label</a></li>
+                                        }
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-xl-3 col-lg-6 col-md-6 wow fadeInUp" data-wow-delay="300ms">
+                            <div class="footer-widget-two__column footer-widget-two__services">
+                                <div class="footer-widget-two__title-box">
+                                    <h3 class="footer-widget-two__title">Hizmetlerimiz</h3>
+                                </div>
+                                <ul class="footer-widget-two__link list-unstyled">
+                                    @if (services is not null)
+                                    {
+                                        foreach (var sv in services.Take(6))
+                                        {
+                                            <li><a href="/hizmetler/@sv.Slug">@sv.Title</a></li>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <li><a href="/hizmetler">Tüm hizmetler</a></li>
+                                    }
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="col-xl-3 col-lg-6 col-md-6 wow fadeInUp" data-wow-delay="400ms">
+                            <div class="footer-widget-two__column footer-widget-two__newsletter">
+                                <h3 class="footer-widget-two__newsletter-title">Acil elektrik arızası mı?</h3>
+                                <p class="ae-footer-urgent">Sigorta atıyor, elektrik kesik ya da yanık kokusu mu var? Hemen arayın, en kısa sürede yanınızdayız.</p>
+                                <a class="thm-btn ae-btn-block" href="@Tr.TelHref(S.Get("phone"))"><i class="fas fa-bolt"></i> @S.Get("phone")</a>
+                                <div class="site-footer-two__social">
+                                    <a href="https://wa.me/@S.Get("whatsapp")" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="fab fa-whatsapp"></i></a>
+                                    @if (!string.IsNullOrEmpty(S.Get("instagram")))
+                                    {
+                                        <a href="@S.Get("instagram")" target="_blank" rel="noopener" aria-label="Instagram"><i class="icon-instagram"></i></a>
+                                    }
+                                    @if (!string.IsNullOrEmpty(S.Get("facebook")))
+                                    {
+                                        <a href="@S.Get("facebook")" target="_blank" rel="noopener" aria-label="Facebook"><i class="icon-facebook"></i></a>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="site-footer-two__bottom">
+                <div class="container">
+                    <div class="site-footer-two__bottom-inner">
+                        <p class="site-footer-two__bottom-text">© @Tr.Now.Year <a href="/">@S.Get("site_name")</a> · Tüm hakları saklıdır.</p>
+                        <ul class="list-unstyled site-footer-two__bottom-menu">
+                            <li><a href="/iletisim">İletişim</a></li>
+                            <li><a href="/panel">Personel girişi</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Mobil menü -->
+    <div class="mobile-nav__wrapper">
+        <div class="mobile-nav__overlay mobile-nav__toggler"></div>
+        <div class="mobile-nav__content">
+            <span class="mobile-nav__close mobile-nav__toggler"><i class="fa fa-times"></i></span>
+            <div class="logo-box">
+                <a href="/" class="ae-brand ae-brand--light" aria-label="logo">
+                    <img src="/img/logo-256.png" width="56" height="56" alt="" />
+                    <span class="ae-brand__text"><strong>ASLANEROĞLU</strong><span>ELEKTRİK</span></span>
+                </a>
+            </div>
+            <div class="mobile-nav__container"></div>
+            <ul class="mobile-nav__contact list-unstyled">
+                <li><i class="fas fa-phone"></i><a href="@Tr.TelHref(S.Get("phone"))">@S.Get("phone")</a></li>
+                <li><i class="fas fa-map-marker-alt"></i><span>@S.Get("address")</span></li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Sabit arama / WhatsApp butonları -->
+    <div class="ae-float">
+        <a class="ae-float__btn ae-float__btn--wa" href="https://wa.me/@S.Get("whatsapp")?text=@Uri.EscapeDataString("Merhaba, elektrik işi için bilgi almak istiyorum.")" target="_blank" rel="noopener" aria-label="WhatsApp ile yazın"><i class="fab fa-whatsapp"></i></a>
+        <a class="ae-float__btn ae-float__btn--call" href="@Tr.TelHref(S.Get("phone"))" aria-label="Hemen arayın"><span class="icon-phone-call"></span></a>
+    </div>
+
+    <a href="#" data-target="html" class="scroll-to-target scroll-to-top">
+        <span class="scroll-to-top__wrapper"><span class="scroll-to-top__inner"></span></span>
+        <span class="scroll-to-top__text">Yukarı</span>
+    </a>
+
+    <script src="/tema/js/jquery-latest.js"></script>
+    <script src="/tema/js/bootstrap.bundle.min.js"></script>
+    <script src="/tema/js/jarallax.min.js"></script>
+    <script src="/tema/js/jquery.ajaxchimp.min.js"></script>
+    <script src="/tema/js/jquery.appear.min.js"></script>
+    <script src="/tema/js/swiper.min.js"></script>
+    <script src="/tema/js/jquery.magnific-popup.min.js"></script>
+    <script src="/tema/js/jquery.validate.min.js"></script>
+    <script src="/tema/js/wNumb.min.js"></script>
+    <script src="/tema/js/wow.js"></script>
+    <script src="/tema/js/isotope.js"></script>
+    <script src="/tema/js/owl.carousel.min.js"></script>
+    <script src="/tema/js/jquery-ui.js"></script>
+    <script src="/tema/js/jquery.nice-select.min.js"></script>
+    <script src="/tema/js/marquee.min.js"></script>
+    <script src="/tema/js/countdown.min.js"></script>
+    <script src="/tema/js/jquery.circleType.js"></script>
+    <script src="/tema/js/jquery.fittext.js"></script>
+    <script src="/tema/js/jquery.lettering.min.js"></script>
+    <script src="/tema/js/aos.js"></script>
+    <script src="/tema/js/odometer.min.js"></script>
+    <script src="/tema/js/gsap/gsap.js"></script>
+    <script src="/tema/js/gsap/ScrollTrigger.js"></script>
+    <script src="/tema/js/gsap/SplitText.js"></script>
+    <script src="/tema/js/script.js"></script>
+    <script src="/js/aslan.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

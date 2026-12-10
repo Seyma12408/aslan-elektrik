@@ -1,0 +1,52 @@
+@model List<Product>
+@{
+    var locs = (List<StockLocation>)ViewData["Locations"]!;
+    var cats = (List<string>)ViewData["Categories"]!;
+    var critical = (bool)ViewData["Critical"]!;
+    var showLocs = locs.Take(6).ToList();
+}
+<div class="page-head">
+    <div><h1>Stok & Malzeme</h1><p>@Model.Count ürün · stok değeri (alış) @Tr.Money0((decimal)ViewData["Value"]!)</p></div>
+    <div class="page-head__actions">
+        <a class="btn" href="/panel/stok/csv"><i class="fas fa-file-csv"></i>CSV</a>
+        <a class="btn" href="/depo" target="_blank"><i class="fas fa-barcode"></i>Barkodla işlem</a>
+        <a class="btn btn--primary" href="/panel/stok/urun/yeni"><i class="fas fa-plus"></i>Yeni ürün</a>
+    </div>
+</div>
+<partial name="_Tabs" />
+<form class="filters" method="get">
+    <input class="input" type="search" name="q" value="@ViewData["Q"]" placeholder="Ürün adı, marka, raf veya barkod…" autofocus />
+    <select class="select" name="kategori" data-autosubmit><option value="">Tüm kategoriler</option>@foreach (var c in cats) { <option selected="@((string?)ViewData["Category"] == c)">@c</option> }</select>
+    <label class="check"><input type="checkbox" name="kritik" value="true" checked="@critical" data-autosubmit /> Yalnızca kritik</label>
+    <button class="btn"><i class="fas fa-search"></i>Ara</button>
+</form>
+<div class="card">
+    @if (Model.Count == 0)
+    {
+        <div class="empty"><i class="fas fa-boxes"></i><strong>Ürün yok</strong>Ürün ekleyin ya da depo uygulamasında barkod okutarak hızlıca kaydedin.</div>
+    }
+    else
+    {
+        <div class="table-wrap"><table class="table">
+            <thead><tr><th>Ürün</th>@foreach (var l in showLocs) { <th class="right" title="@l.Name">@(l.Kind == LocationKind.Arac ? (l.Plate ?? l.Name) : l.Name)</th> }<th class="right">Toplam</th><th class="right">Kritik</th><th class="right">Satış</th></tr></thead>
+            <tbody>
+                @foreach (var p in Model)
+                {
+                    var low = p.MinStock > 0 && p.TotalStock <= p.MinStock;
+                    <tr>
+                        <td><a class="row-link" href="/panel/stok/urun/@p.Id">@p.Name</a>
+                            <div class="small muted">@(p.Barcode is null ? "" : p.Barcode + " · ")@p.Brand@(p.Shelf is null ? "" : " · Raf " + p.Shelf)</div></td>
+                        @foreach (var l in showLocs)
+                        {
+                            var lv = p.Levels.FirstOrDefault(x => x.LocationId == l.Id);
+                            <td class="right @(lv?.Qty < 0 ? "bad" : lv?.MinQty != null && lv.Qty < lv.MinQty ? "warn" : "")">@(lv is null || lv.Qty == 0 ? "–" : Tr.Num(lv.Qty))</td>
+                        }
+                        <td class="right strong @(low ? "bad" : "")">@Tr.Num(p.TotalStock) <span class="small muted">@p.Unit</span></td>
+                        <td class="right small">@(p.MinStock > 0 ? Tr.Num(p.MinStock) : "–")</td>
+                        <td class="right nowrap">@Tr.Money(p.SellPrice)</td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+    }
+</div>

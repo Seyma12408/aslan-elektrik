@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>@ViewData["Title"]</title>
+    <link rel="stylesheet" href="/tema/css/font-awesome-all.css" />
+    <link rel="stylesheet" href="/css/panel.css" asp-append-version="true" />
+</head>
+<body style="padding:24px 12px">
+    <div class="print-bar">
+        @RenderSection("Actions", required: false)
+        <button class="btn btn--primary" onclick="print()"><i class="fas fa-print"></i>Yazdır / PDF kaydet</button>
+    </div>
+    @RenderBody()
+</body>
+</html>

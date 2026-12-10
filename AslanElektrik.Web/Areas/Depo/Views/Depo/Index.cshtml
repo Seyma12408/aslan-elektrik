@@ -1,0 +1,24 @@
+@{
+    var me = ViewData["Me"] as AppUser;
+    var today = (List<Job>)ViewData["Today"]!;
+    var loc = (StockLocation)ViewData["Location"]!;
+    var low = (int)ViewData["LowCount"]!;
+    var h = Tr.Now.Hour;
+}
+<div class="dp-hello">
+    <h2>@(h < 12 ? "Günaydın" : h < 18 ? "İyi çalışmalar" : "İyi akşamlar"), @(me?.FullName.Split(' ').FirstOrDefault() ?? "")</h2>
+    <p>@Tr.LongDate(DateTime.UtcNow) · bugün @today.Count iş</p>
+</div>
+<div class="dp-tiles">
+    <a class="dp-tile dp-tile--accent" href="/depo/tara"><i class="fas fa-barcode"></i><strong>Barkod okut</strong><small>Giriş · çıkış · sayım</small></a>
+    <a class="dp-tile" href="/depo/stok"><i class="fas fa-truck"></i><strong>@loc.Name</strong><small>@(low > 0 ? $"{low} ürün eksik" : "Stoğu gör")</small></a>
+</div>
+<div class="dp-section">
+    <h3>Bugünkü işlerim</h3>
+    @if (today.Count == 0)
+    {
+        <div class="card"><div class="empty"><i class="far fa-calendar-check"></i>Bugün size atanmış iş yok.</div></div>
+    }
+    @foreach (var j in today) { <partial name="_JobCard" model="j" /> }
+    <a class="btn" style="width:100%" href="/depo/isler">Tüm işlerim →</a>
+</div>

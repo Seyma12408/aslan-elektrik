@@ -1,0 +1,37 @@
+@model List<StockMovement>
+@{
+    var locs = (List<StockLocation>)ViewData["Locations"]!;
+    var pager = ((int, int))ViewData["Pager"]!;
+    var f = ((int?, MovementType?, DateOnly?, DateOnly?))ViewData["F"]!;
+}
+<div class="page-head"><div><h1>Stok hareketleri</h1><p>Tüm giriş, çıkış, transfer ve sayımlar</p></div></div>
+<partial name="_Tabs" />
+<form class="filters" method="get">
+    <select class="select" name="konum"><option value="">Tüm konumlar</option>@foreach (var l in locs) { <option value="@l.Id" selected="@(f.Item1 == l.Id)">@l.Name</option> }</select>
+    <select class="select" name="tur"><option value="">Tüm türler</option>@foreach (var t in Enum.GetValues<MovementType>()) { <option value="@t" selected="@(f.Item2 == t)">@Tr.Label(t)</option> }</select>
+    <input class="input" type="date" name="bas" value="@Tr.InputDate(f.Item3)" title="Başlangıç" />
+    <input class="input" type="date" name="bit" value="@Tr.InputDate(f.Item4)" title="Bitiş" />
+    <button class="btn"><i class="fas fa-filter"></i>Filtrele</button>
+</form>
+<div class="card">
+    @if (Model.Count == 0) { <div class="empty"><i class="fas fa-exchange-alt"></i>Hareket yok.</div> }
+    else
+    {
+        <div class="table-wrap"><table class="table">
+            <thead><tr><th>Zaman</th><th>Ürün</th><th>Tür</th><th>Konum</th><th class="right">Miktar</th><th class="right">Sonra</th><th>Açıklama</th><th>Kişi</th></tr></thead>
+            <tbody>
+                @foreach (var m in Model)
+                {
+                    <tr><td class="small nowrap">@Tr.DateTimeText(m.CreatedAt)</td>
+                        <td><a href="/panel/stok/urun/@m.ProductId">@m.Product?.Name</a></td>
+                        <td>@Tr.Label(m.Type)</td><td class="small">@m.Location?.Name</td>
+                        <td class="right strong @(m.Qty < 0 ? "bad" : "ok")">@(m.Type == MovementType.Sayim ? "=" : m.Qty > 0 ? "+" : "")@Tr.Num(m.Qty) <span class="small muted">@m.Product?.Unit</span></td>
+                        <td class="right">@Tr.Num(m.QtyAfter)</td>
+                        <td class="small">@m.Note @if (m.Job != null) { <a href="/panel/isler/@m.JobId">@m.Job.No</a> }</td>
+                        <td class="small">@m.User?.DisplayName</td></tr>
+                }
+            </tbody>
+        </table></div>
+        <partial name="_Pager" model="pager" />
+    }
+</div>

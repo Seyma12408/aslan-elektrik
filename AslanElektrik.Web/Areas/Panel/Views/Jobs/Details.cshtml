@@ -1,0 +1,323 @@
+@model Job
+@{
+    var products = (List<Product>)ViewData["Products"]!;
+    var locations = (List<StockLocation>)ViewData["Locations"]!;
+    var closed = Model.Status is JobStatus.Tamamlandi or JobStatus.Iptal;
+    var safetyLeft = Model.Checklist.Count(c => c.IsSafety && !c.Done);
+    var doneCount = Model.Checklist.Count(c => c.Done);
+    var phone = Model.ContactPhone ?? Model.Customer?.Phone;
+    var balance = Model.GrandTotal - Model.PaidAmount;
+    var profit = Model.SubTotal - Model.Cost;
+    var margin = Model.SubTotal == 0 ? 0 : Math.Round(profit / Model.SubTotal * 100);
+    var techLoc = Model.TechnicianId == null ? null : locations.FirstOrDefault(l => l.AssignedUserId == Model.TechnicianId);
+    var waText = $"Merhaba, Aslaneroğlu Elektrik'ten yazıyoruz. {Model.No} numaralı işiniz ({Model.Title}) için"
+        + (Model.ScheduledStart != null ? $" randevunuz {Tr.DateTimeText(Model.ScheduledStart)}." : " bilgi vermek istiyoruz.");
+    JobStatus[] flow = [JobStatus.Planlandi, JobStatus.Yolda, JobStatus.Sahada, JobStatus.Tamamlandi];
+}
+<div class="page-head">
+    <div>
+        <div class="crumbs"><a href="/panel/isler">İş Emirleri</a> / <span class="mono">@Model.No</span></div>
+        <div class="job-head">
+            <h1>@Model.Title</h1>
+            <span class="chip chip--@Tr.Css(Model.Status)">@Tr.Label(Model.Status)</span>
+            @if (Model.Priority == JobPriority.Acil) { <span class="chip chip--urgent">ACİL</span> }
+        </div>
+        <p>@Tr.Label(Model.Type) · oluşturuldu @Tr.DateTimeText(Model.CreatedAt)@(Model.QuoteId != null ? " · teklif kaynaklı" : "")</p>
+    </div>
+    <div class="page-head__actions">
+        @if (phone != null)
+        {
+            <a class="btn" href="@Tr.TelHref(phone)"><i class="fas fa-phone"></i>Ara</a>
+            <a class="btn btn--wa" target="_blank" rel="noopener" href="https://wa.me/@Tr.WhatsAppNumber(phone)?text=@Uri.EscapeDataString(waText)"><i class="fab fa-whatsapp"></i>WhatsApp</a>
+        }
+        <a class="btn" href="/panel/isler/@Model.Id/rapor" target="_blank"><i class="fas fa-print"></i>Servis raporu</a>
+        <a class="btn btn--dark" href="/panel/isler/@Model.Id/duzenle"><i class="fas fa-pen"></i>Düzenle</a>
+        <div class="vp-dd">
+            <button class="btn btn--icon" type="button" data-dd aria-label="Diğer"><i class="fas fa-ellipsis-v"></i></button>
+            <div class="vp-dd__menu vp-dd__menu--right">
+                <form method="post" action="/panel/isler/@Model.Id/kopyala"><button><i class="far fa-copy"></i>Kopyasını oluştur</button></form>
+                @if (Model.Status != JobStatus.Iptal)
+                {
+                    <form method="post" action="/panel/isler/@Model.Id/durum" data-confirm="İş iptal edilsin mi?"><input type="hidden" name="status" value="Iptal" /><button><i class="fas fa-ban"></i>İptal et</button></form>
+                }
+                <form method="post" action="/panel/isler/@Model.Id/sil" data-confirm="İş emri kalıcı olarak silinsin mi?"><button style="color:var(--red)"><i class="fas fa-trash"></i>Sil</button></form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-bottom:18px">
+    <div class="card__body" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+        <strong class="small muted">DURUM</strong>
+        <div class="status-steps">
+            @foreach (var s in flow)
+            {
+                <form method="post" action="/panel/isler/@Model.Id/durum" class="inline-form">
+                    <input type="hidden" name="status" value="@s" />
+                    <button type="submit" class="@(Model.Status == s ? "is-current" : "")" disabled="@(s == JobStatus.Tamamlandi && safetyLeft > 0)"
+                            title="@(s == JobStatus.Tamamlandi && safetyLeft > 0 ? "Önce güvenlik adımlarını işaretleyin" : "")">
+                        @if (s == JobStatus.Tamamlandi) { <i class="fas fa-check"></i> }
+                        else if (s == JobStatus.Yolda) { <i class="fas fa-truck"></i> }
+                        else if (s == JobStatus.Sahada) { <i class="fas fa-hard-hat"></i> }
+                        else { <i class="far fa-calendar"></i> }
+                        @Tr.Label(s)
+                    </button>
+                </form>
+            }
+        </div>
+        @if (safetyLeft > 0 && !closed)
+        {
+            <span class="small warn"><i class="fas fa-exclamation-triangle"></i> @safetyLeft güvenlik adımı işaretlenmeden iş kapatılamaz.</span>
+        }
+        @if (Model.CompletedAt != null) { <span class="small ok"><i class="fas fa-check-circle"></i> @Tr.DateTimeText(Model.CompletedAt) tamamlandı</span> }
+    </div>
+</div>
+
+<div class="grid grid-main">
+    <div class="stack">
+        <!-- Bilgi -->
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-info-circle"></i>Bilgiler</h2></div>
+            <div class="card__body grid grid-2">
+                <dl class="dl">
+                    <dt>Müşteri</dt>
+                    <dd>@if (Model.Customer != null) { <a href="/panel/musteriler/@Model.CustomerId">@Model.Customer.Name</a> } else { <span class="muted">—</span> }</dd>
+                    <dt>Telefon</dt><dd>@if (phone != null) { <a href="@Tr.TelHref(phone)">@phone</a> } else { <span class="muted">—</span> }</dd>
+                    <dt>Adres</dt>
+                    <dd>@if (Model.Address != null) { @Model.Address <a class="small" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=@Uri.EscapeDataString(Model.Address)">Haritada aç ↗</a> } else { <span class="muted">—</span> }</dd>
+                </dl>
+                <dl class="dl">
+                    <dt>Teknisyen</dt>
+                    <dd>@if (Model.Technician != null) { <span class="avatar avatar--sm" style="--c:@Model.Technician.Color">@Model.Technician.Initials</span> @Model.Technician.DisplayName } else { <span class="muted">Atanmadı</span> }</dd>
+                    <dt>Planlanan</dt><dd>@(Model.ScheduledStart is null ? "—" : $"{Tr.DateTimeText(Model.ScheduledStart)} – {Tr.Time(Model.ScheduledEnd)}")</dd>
+                    <dt>Başladı</dt><dd>@(Model.StartedAt is null ? "—" : Tr.DateTimeText(Model.StartedAt))</dd>
+                </dl>
+                @if (!string.IsNullOrWhiteSpace(Model.Description))
+                {
+                    <div style="grid-column:1/-1;white-space:pre-line;background:var(--bg);border-radius:10px;padding:12px 14px">@Model.Description</div>
+                }
+            </div>
+        </div>
+
+        <!-- Kontrol listesi -->
+        <div class="card" id="kontrol">
+            <div class="card__head"><h2><i class="fas fa-tasks"></i>İş güvenliği & kontrol listesi</h2><span class="muted">@doneCount / @Model.Checklist.Count</span></div>
+            <div class="card__body--flush">
+                <ul class="checklist">
+                    @foreach (var c in Model.Checklist)
+                    {
+                        <li class="@(c.Done ? "is-done" : "")">
+                            <form method="post" action="/panel/isler/@Model.Id/kontrol/@c.Id" class="inline-form">
+                                <input type="hidden" name="done" value="@(c.Done ? "false" : "true")" />
+                                <button class="checklist__box" type="submit" aria-label="@(c.Done ? "İşareti kaldır" : "Tamamlandı işaretle")">@if (c.Done) { <i class="fas fa-check"></i> }</button>
+                            </form>
+                            <span class="checklist__text">@c.Text</span>
+                            @if (c.IsSafety) { <span class="safety-tag">Güvenlik</span> }
+                            @if (c.DoneAt != null) { <span class="small muted">@Tr.Time(c.DoneAt)</span> }
+                            <form method="post" action="/panel/isler/@Model.Id/kontrol/@c.Id/sil" class="inline-form" data-confirm="Madde silinsin mi?">
+                                <button class="btn btn--ghost btn--sm btn--icon" aria-label="Sil"><i class="fas fa-times"></i></button>
+                            </form>
+                        </li>
+                    }
+                </ul>
+                <form method="post" action="/panel/isler/@Model.Id/kontrol" class="filters" style="padding:10px 18px 6px;margin:0">
+                    <input class="input" name="text" placeholder="Yeni madde ekle…" maxlength="200" required style="flex:1" />
+                    <label class="check small"><input type="checkbox" name="safety" value="true" /> Güvenlik adımı</label>
+                    <button class="btn"><i class="fas fa-plus"></i>Ekle</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Malzemeler -->
+        <div class="card" id="malzeme">
+            <div class="card__head"><h2><i class="fas fa-boxes"></i>Kullanılan malzeme</h2><span class="muted">@Tr.Money(Model.MaterialTotal)</span></div>
+            <div class="card__body--flush">
+                @if (Model.Materials.Count > 0)
+                {
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead><tr><th>Malzeme</th><th class="right">Miktar</th><th class="right">Birim fiyat</th><th class="right">Tutar</th><th></th></tr></thead>
+                            <tbody>
+                                @foreach (var m in Model.Materials)
+                                {
+                                    var loc = locations.FirstOrDefault(l => l.Id == m.LocationId);
+                                    <tr>
+                                        <td>@m.Name
+                                            <div class="small muted">@(m.ProductId != null ? $"Stoktan: {loc?.Name ?? "?"}" : "Stok dışı")</div></td>
+                                        <td class="right nowrap">@Tr.Num(m.Qty) @m.Unit</td>
+                                        <td class="right nowrap">@Tr.Money(m.UnitPrice)</td>
+                                        <td class="right nowrap strong">@Tr.Money(m.Qty * m.UnitPrice)</td>
+                                        <td class="actions">
+                                            <form method="post" action="/panel/isler/@Model.Id/malzeme/@m.Id/sil" class="inline-form" data-confirm="Malzeme kaldırılsın mı? Stoktan düşüldüyse iade edilir.">
+                                                <button class="btn btn--ghost btn--sm btn--icon" aria-label="Kaldır"><i class="fas fa-undo"></i></button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                <div style="padding:12px 18px 8px">
+                    <div class="seg" style="margin-bottom:12px" role="tablist">
+                        <button type="button" class="is-active" data-mat-tab="stock">Stoktan</button>
+                        <button type="button" data-mat-tab="free">Stok dışı kalem</button>
+                    </div>
+                    <form method="post" action="/panel/isler/@Model.Id/malzeme" class="form-grid" data-mat="stock">
+                        <label class="field span-5"><span>Ürün</span>
+                            <select name="productId" required data-product-select="[name=unitPrice]">
+                                <option value="">Seçin…</option>
+                                @foreach (var p in products) { <option value="@p.Id" data-price="@Tr.Input(p.SellPrice)">@p.Name@(p.Barcode is null ? "" : $" ({p.Barcode})")</option> }
+                            </select></label>
+                        <label class="field span-3"><span>Stok yeri</span>
+                            <select name="locationId">
+                                @foreach (var l in locations) { <option value="@l.Id" selected="@(techLoc?.Id == l.Id)">@l.Name</option> }
+                            </select></label>
+                        <label class="field span-2"><span>Miktar</span><input name="qty" type="number" step="0.01" min="0.01" value="1" required /></label>
+                        <label class="field span-2"><span>Birim ₺</span><input name="unitPrice" type="number" step="0.01" min="0" placeholder="satış" /></label>
+                        <div class="span-12" style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
+                            <label class="check small"><input type="checkbox" name="force" value="true" /> Stok yetersizse eksiye düşsün</label>
+                            <button class="btn btn--dark"><i class="fas fa-minus-circle"></i>Stoktan düş ve ekle</button>
+                        </div>
+                    </form>
+                    <form method="post" action="/panel/isler/@Model.Id/malzeme" class="form-grid" data-mat="free" hidden>
+                        <label class="field span-6"><span>Kalem adı</span><input name="name" maxlength="200" required placeholder="ör. Müşterinin aldığı armatür montajı" /></label>
+                        <label class="field span-2"><span>Miktar</span><input name="qty" type="number" step="0.01" min="0.01" value="1" required /></label>
+                        <label class="field span-2"><span>Birim</span><input name="unit" value="adet" maxlength="20" /></label>
+                        <label class="field span-2"><span>Birim ₺</span><input name="unitPrice" type="number" step="0.01" min="0" value="0" /></label>
+                        <div class="span-12 form-actions"><button class="btn btn--dark"><i class="fas fa-plus"></i>Ekle</button></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ölçümler -->
+        <div class="card" id="olcum">
+            <div class="card__head"><h2><i class="fas fa-tachometer-alt"></i>Ölçümler</h2><span class="muted">Topraklama ≤10 Ω · İzolasyon ≥1 MΩ · RCD ≤300 ms</span></div>
+            <div class="card__body--flush">
+                @if (Model.Measurements.Count > 0)
+                {
+                    <div class="table-wrap">
+                        <table class="table">
+                            <thead><tr><th>Tür</th><th>Nokta / devre</th><th class="right">Değer</th><th>Sonuç</th><th>Sonraki</th><th></th></tr></thead>
+                            <tbody>
+                                @foreach (var m in Model.Measurements)
+                                {
+                                    <tr>
+                                        <td>@Tr.Label(m.Type)</td>
+                                        <td>@(m.Point ?? "—")<div class="small muted">@m.MeasuredBy?.DisplayName · @Tr.Date(m.MeasuredAt)</div></td>
+                                        <td class="right nowrap strong">@Tr.Num(m.Value) @MeasurementRules.Unit(m.Type)</td>
+                                        <td>@if (m.IsOk) { <span class="meas-ok"><i class="fas fa-check"></i> Uygun</span> } else { <span class="meas-bad"><i class="fas fa-times"></i> Uygunsuz</span> }</td>
+                                        <td class="nowrap">@Tr.Date(m.NextDue)</td>
+                                        <td class="actions"><form method="post" action="/panel/isler/@Model.Id/olcum/@m.Id/sil" class="inline-form" data-confirm="Ölçüm silinsin mi?"><button class="btn btn--ghost btn--sm btn--icon" aria-label="Sil"><i class="fas fa-times"></i></button></form></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                <form method="post" action="/panel/isler/@Model.Id/olcum" class="form-grid" style="padding:12px 18px 8px">
+                    <label class="field span-3"><span>Tür</span>
+                        <select name="type">@foreach (var t in Enum.GetValues<MeasurementType>()) { <option value="@t">@Tr.Label(t) (@MeasurementRules.Unit(t))</option> }</select></label>
+                    <label class="field span-2"><span>Değer</span><input name="value" type="number" step="0.001" min="0" required /></label>
+                    <label class="field span-4"><span>Ölçüm noktası / devre</span><input name="point" maxlength="200" placeholder="ör. Ana pano, mutfak hattı" /></label>
+                    <label class="field span-3"><span>Sonraki ölçüm</span><input name="nextDue" type="date" value="@Tr.InputDate(Tr.Today.AddYears(1))" /></label>
+                    <div class="span-12 form-actions"><button class="btn btn--dark"><i class="fas fa-plus"></i>Ölçüm ekle</button></div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Fotoğraflar -->
+        <div class="card" id="foto">
+            <div class="card__head"><h2><i class="fas fa-camera"></i>Fotoğraflar</h2><span class="muted">@Model.Photos.Count fotoğraf</span></div>
+            <div class="card__body">
+                @if (Model.Photos.Count > 0)
+                {
+                    <div class="photos" style="margin-bottom:14px">
+                        @foreach (var p in Model.Photos)
+                        {
+                            <div class="photo">
+                                <a href="@p.Path" target="_blank"><img src="@p.Path" alt="@p.Caption" loading="lazy" /></a>
+                                <span class="photo__tag">@Tr.Label(p.Kind)</span>
+                                <form method="post" action="/panel/isler/@Model.Id/foto/@p.Id/sil" data-confirm="Fotoğraf silinsin mi?"><button aria-label="Sil"><i class="fas fa-trash"></i></button></form>
+                            </div>
+                        }
+                    </div>
+                }
+                <form method="post" action="/panel/isler/@Model.Id/foto" enctype="multipart/form-data" class="filters" style="margin:0">
+                    <input class="input" type="file" name="files" accept="image/*" multiple required style="padding-top:6px;flex:1" />
+                    <select class="select" name="kind" style="min-width:120px">
+                        <option value="Oncesi">Öncesi</option><option value="Sonrasi">Sonrası</option><option value="Diger">Diğer</option>
+                    </select>
+                    <button class="btn btn--dark"><i class="fas fa-upload"></i>Yükle</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="stack">
+        <!-- Ücret -->
+        <div class="card" id="ucret">
+            <div class="card__head"><h2><i class="fas fa-lira-sign"></i>Ücret & tahsilat</h2></div>
+            <div class="card__body">
+                <div class="totals" style="max-width:none">
+                    <div><span>Malzeme</span><span>@Tr.Money(Model.MaterialTotal)</span></div>
+                    <div><span>İşçilik (@Tr.Num(Model.LaborHours) sa × @Tr.Money(Model.LaborRate))</span><span>@Tr.Money(Model.LaborTotal)</span></div>
+                    <div><span>Ara toplam</span><span>@Tr.Money(Model.SubTotal)</span></div>
+                    <div><span>KDV %@Tr.Num(Model.VatRate)</span><span>@Tr.Money(Model.VatAmount)</span></div>
+                    <div class="grand"><span>Genel toplam</span><span>@Tr.Money(Model.GrandTotal)</span></div>
+                    <div><span>Tahsil edilen</span><span class="ok">@Tr.Money(Model.PaidAmount)</span></div>
+                    <div class="strong"><span>Kalan</span><span class="@(balance > 0 ? "bad" : "ok")">@Tr.Money(balance)</span></div>
+                </div>
+                <div class="profit @(margin < 0 ? "profit--neg" : margin < 20 ? "profit--low" : "")" style="margin-top:14px">
+                    <span>Maliyet: <b>@Tr.Money(Model.Cost)</b></span><span>Kâr: <b>@Tr.Money(profit)</b></span><span>Marj: <b>%@margin</b></span>
+                </div>
+                <hr />
+                <form method="post" action="/panel/isler/@Model.Id/ucret" class="form-grid">
+                    <label class="field span-6"><span>İşçilik saati</span><input name="laborHours" type="number" step="0.25" min="0" value="@Tr.Input(Model.LaborHours)" /></label>
+                    <label class="field span-6"><span>Saatlik ücret ₺</span><input name="laborRate" type="number" step="0.01" min="0" value="@Tr.Input(Model.LaborRate)" /></label>
+                    <label class="field span-6"><span>Saatlik maliyet ₺</span><input name="laborCostRate" type="number" step="0.01" min="0" value="@Tr.Input(Model.LaborCostRate)" /></label>
+                    <label class="field span-6"><span>KDV %</span><input name="vatRate" type="number" step="1" min="0" max="100" value="@Tr.Input(Model.VatRate)" /></label>
+                    <label class="field"><span>Tahsil edilen ₺</span>
+                        <div class="input-group"><input class="input" name="paidAmount" type="number" step="0.01" min="0" value="@Tr.Input(Model.PaidAmount)" id="paid" />
+                            <button class="btn" type="button" onclick="document.getElementById('paid').value='@Tr.Input(Model.GrandTotal)'">Tamamı</button></div></label>
+                    <div class="form-actions"><button class="btn btn--primary"><i class="fas fa-save"></i>Kaydet</button></div>
+                </form>
+            </div>
+        </div>
+
+        <!-- İmza -->
+        <div class="card" id="imza">
+            <div class="card__head"><h2><i class="fas fa-signature"></i>Müşteri imzası</h2></div>
+            <div class="card__body">
+                @if (Model.SignatureDataUrl != null)
+                {
+                    <img class="sig-img" src="@Model.SignatureDataUrl" alt="Müşteri imzası" />
+                    <p class="small muted">@(Model.SignedBy ?? "İmzalayan belirtilmedi")</p>
+                    <form method="post" action="/panel/isler/@Model.Id/imza/sil" data-confirm="İmza silinsin mi?"><button class="btn btn--sm btn--danger"><i class="fas fa-eraser"></i>İmzayı sil</button></form>
+                }
+                else
+                {
+                    <form method="post" action="/panel/isler/@Model.Id/imza" data-signature class="form-grid">
+                        <input type="hidden" name="dataUrl" />
+                        <canvas class="sig-pad" aria-label="İmza alanı"></canvas>
+                        <label class="field"><span>İmzalayan adı</span><input name="signedBy" maxlength="100" value="@Model.Customer?.Name" /></label>
+                        <div class="form-actions">
+                            <button class="btn" type="button" data-sig-clear>Temizle</button>
+                            <button class="btn btn--dark"><i class="fas fa-check"></i>İmzayı kaydet</button>
+                        </div>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.querySelectorAll("[data-mat-tab]").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll("[data-mat-tab]").forEach((x) => x.classList.toggle("is-active", x === b));
+    document.querySelectorAll("[data-mat]").forEach((f) => f.hidden = f.dataset.mat !== b.dataset.matTab);
+}));
+</script>
+}

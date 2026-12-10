@@ -1,0 +1,22 @@
+@model (string Title, string? Parent, string? ParentHref)
+<section class="page-header ae-page-header">
+    <div class="page-header__bg ae-page-header__bg"></div>
+    <canvas class="ae-page-header__canvas" aria-hidden="true"></canvas>
+    <div class="container">
+        <div class="page-header__inner">
+            <h3>@Model.Title</h3>
+            <div class="thm-breadcrumb__inner">
+                <ul class="thm-breadcrumb list-unstyled">
+                    <li><a href="/">Ana Sayfa</a></li>
+                    <li><span class="icon-angle-right"></span></li>
+                    @if (Model.Parent is not null)
+                    {
+                        <li><a href="@Model.ParentHref">@Model.Parent</a></li>
+                        <li><span class="icon-angle-right"></span></li>
+                    }
+                    <li>@Model.Title</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</section>

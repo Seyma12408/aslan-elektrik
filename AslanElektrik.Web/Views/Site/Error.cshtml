@@ -1,0 +1,14 @@
+@{
+    int code = ViewBag.Code ?? 500;
+    ViewData["Title"] = code == 404 ? "Sayfa bulunamadı" : "Hata";
+    var msg = code switch { 404 => "Aradığınız sayfa bulunamadı ya da taşınmış olabilir.", 403 => "Bu sayfaya erişim yetkiniz yok.", 429 => "Çok fazla istek gönderdiniz, lütfen biraz sonra tekrar deneyin.", _ => "Beklenmeyen bir hata oluştu. Lütfen daha sonra tekrar deneyin." };
+}
+<section class="ae-error">
+    <canvas class="ae-page-header__canvas" aria-hidden="true"></canvas>
+    <div class="container">
+        <div class="ae-error__code">@code</div>
+        <h2>@ViewData["Title"]</h2>
+        <p>@msg</p>
+        <a class="thm-btn" href="/">Ana sayfaya dön<span class="icon-arrow-right"></span></a>
+    </div>
+</section>

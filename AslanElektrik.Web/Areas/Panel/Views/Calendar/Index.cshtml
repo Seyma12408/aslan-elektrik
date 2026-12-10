@@ -1,0 +1,152 @@
+@model AslanElektrik.Web.Areas.Panel.Controllers.CalendarVm
+@{
+    var slots = (Model.EndHour - Model.StartHour) * 2;
+    var isToday = Model.Day == Tr.Today;
+    var nowLocal = Tr.Now;
+    var nowMin = (nowLocal.Hour - Model.StartHour) * 60 + nowLocal.Minute;
+    string Day(DateOnly d) => d.ToString("yyyy-MM-dd");
+}
+<div class="page-head">
+    <div>
+        <h1>Takvim & Sevkiyat</h1>
+        <p>@Model.Day.ToString("d MMMM yyyy, dddd", Tr.Culture) · işleri sürükleyerek teknisyene ve saate atayın</p>
+    </div>
+    <div class="page-head__actions">
+        <a class="btn btn--icon" href="?gun=@Day(Model.Day.AddDays(-1))" title="Önceki gün"><i class="fas fa-chevron-left"></i></a>
+        <a class="btn @(isToday ? "btn--dark" : "")" href="?gun=@Day(Tr.Today)">Bugün</a>
+        <a class="btn btn--icon" href="?gun=@Day(Model.Day.AddDays(1))" title="Sonraki gün"><i class="fas fa-chevron-right"></i></a>
+        <form method="get" class="inline-form"><input class="input" type="date" name="gun" value="@Day(Model.Day)" data-autosubmit style="width:160px" /></form>
+        <a class="btn btn--primary" href="/panel/isler/yeni?gun=@Day(Model.Day)"><i class="fas fa-plus"></i>Yeni iş</a>
+    </div>
+</div>
+
+<div class="cal-wrap">
+    <div class="card cal">
+        @if (Model.Technicians.Count == 0)
+        {
+            <div class="empty"><i class="fas fa-user-plus"></i><strong>Takvimde gösterilecek teknisyen yok</strong>
+                <a href="/panel/ekip">Ekip</a> sayfasından kullanıcıya “takvimde göster” işaretleyin.</div>
+        }
+        else
+        {
+            <div class="cal__grid" style="--slots:@slots" data-day="@Day(Model.Day)" data-start-hour="@Model.StartHour">
+                <div class="cal__head">
+                    <div class="cal__tech" style="background:#fafbfd"><small>Teknisyen</small></div>
+                    <div class="cal__hours">@for (var i = 0; i < slots; i++) { <span>@((Model.StartHour + i / 2).ToString("00")):@(i % 2 == 0 ? "00" : "30")</span> }</div>
+                </div>
+                @foreach (var t in Model.Technicians)
+                {
+                    var mine = Model.Jobs.Where(j => j.TechnicianId == t.Id).OrderBy(j => j.ScheduledStart).ToList();
+                    <div class="cal__row">
+                        <div class="cal__tech">
+                            <span class="avatar" style="--c:@t.Color">@t.Initials</span>
+                            <div><strong>@t.DisplayName</strong><small>@(t.Title ?? "Teknisyen") · @mine.Count iş</small></div>
+                        </div>
+                        <div class="cal__lane" data-tech="@t.Id">
+                            @if (isToday && nowMin > 0 && nowMin < slots * 30)
+                            {
+                                <div class="cal__now" style="left:calc(@nowMin / 30 * var(--slot))"></div>
+                            }
+                            @foreach (var j in mine)
+                            {
+                                var s = Tr.ToLocal(j.ScheduledStart!.Value);
+                                var off = (s.Hour - Model.StartHour) * 60 + s.Minute;
+                                var cls = j.Priority == JobPriority.Acil && j.Status != JobStatus.Tamamlandi ? "cal-job--acil" : "cal-job--" + j.Status;
+                                <a class="cal-job @cls" href="/panel/isler/@j.Id" draggable="@(j.Status == JobStatus.Tamamlandi ? "false" : "true")" data-job="@j.Id" data-duration="@j.DurationMinutes"
+                                   style="left:calc(@off / 30 * var(--slot) + 2px);width:calc(@j.DurationMinutes / 30 * var(--slot) - 4px)"
+                                   title="@Tr.Time(j.ScheduledStart)–@Tr.Time(j.ScheduledEnd) · @j.Title · @Tr.Label(j.Status)">
+                                    <strong>@Tr.Time(j.ScheduledStart) @j.Title</strong>
+                                    <span>@(j.Customer?.Name ?? j.Address ?? j.No)</span>
+                                </a>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="card">
+        <div class="card__head"><h2><i class="fas fa-inbox"></i>Atanmamış işler</h2><span class="chip chip--gray chip--plain">@Model.Pool.Count</span></div>
+        <p class="small muted" style="padding:4px 18px 0;margin:0">Takvime sürükleyin. Planlanmış bir işi buraya bırakırsanız ataması kaldırılır.</p>
+        <div class="pool" data-pool style="padding-top:12px;min-height:120px">
+            @if (Model.Pool.Count == 0)
+            {
+                <div class="empty" style="padding:20px"><i class="fas fa-check-double"></i>Bekleyen iş yok.</div>
+            }
+            @foreach (var j in Model.Pool)
+            {
+                <a class="pool-job @(j.Priority == JobPriority.Acil ? "pool-job--acil" : "")" href="/panel/isler/@j.Id" draggable="true" data-job="@j.Id" data-duration="@j.DurationMinutes">
+                    <strong>@j.Title</strong>
+                    <small>@j.No · @(j.Customer?.Name ?? "Müşterisiz") · @(j.DurationMinutes / 60m) sa</small>
+                    @if (j.Priority == JobPriority.Acil) { <div><span class="chip chip--urgent" style="margin-top:6px">ACİL</span></div> }
+                </a>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const grid = document.querySelector(".cal__grid");
+    if (!grid) return;
+    const day = grid.dataset.day, startHour = +grid.dataset.startHour;
+    const slotPx = () => parseFloat(getComputedStyle(grid).getPropertyValue("--slot")) || 52;
+    let dragged = null, ghost = null;
+
+    document.querySelectorAll("[data-job][draggable=true]").forEach((el) => {
+        el.addEventListener("dragstart", (e) => {
+            dragged = el; el.classList.add("is-dragging");
+            e.dataTransfer.effectAllowed = "move";
+            e.dataTransfer.setData("text/plain", el.dataset.job);
+        });
+        el.addEventListener("dragend", () => { el.classList.remove("is-dragging"); ghost?.remove(); ghost = null; dragged = null; });
+    });
+
+    // Bırakılan konumu 15 dakikaya yuvarla
+    function minutesAt(lane, clientX) {
+        const r = lane.getBoundingClientRect();
+        const m = Math.round(((clientX - r.left) / slotPx()) * 30 / 15) * 15;
+        return Math.max(0, m);
+    }
+    document.querySelectorAll(".cal__lane").forEach((lane) => {
+        lane.addEventListener("dragover", (e) => {
+            if (!dragged) return;
+            e.preventDefault(); lane.classList.add("is-over");
+            const m = minutesAt(lane, e.clientX), dur = +dragged.dataset.duration || 120;
+            if (!ghost) { ghost = document.createElement("div"); ghost.className = "cal-ghost"; }
+            if (ghost.parentElement !== lane) lane.appendChild(ghost);
+            ghost.style.left = (m / 30 * slotPx()) + "px";
+            ghost.style.width = (dur / 30 * slotPx()) + "px";
+        });
+        lane.addEventListener("dragleave", () => lane.classList.remove("is-over"));
+        lane.addEventListener("drop", async (e) => {
+            e.preventDefault(); lane.classList.remove("is-over");
+            if (!dragged) return;
+            const m = minutesAt(lane, e.clientX);
+            const h = startHour + Math.floor(m / 60), min = m % 60;
+            const start = `${day}T${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}:00`;
+            await move({ id: +dragged.dataset.job, technicianId: lane.dataset.tech, start });
+        });
+    });
+    const pool = document.querySelector("[data-pool]");
+    pool.addEventListener("dragover", (e) => { if (dragged && dragged.classList.contains("cal-job")) { e.preventDefault(); pool.classList.add("is-over"); } });
+    pool.addEventListener("dragleave", () => pool.classList.remove("is-over"));
+    pool.addEventListener("drop", async (e) => {
+        e.preventDefault(); pool.classList.remove("is-over");
+        if (dragged) await move({ id: +dragged.dataset.job, technicianId: null, start: null });
+    });
+
+    async function move(data) {
+        try {
+            const r = await vpFetch("/panel/api/takvim/tasi", data);
+            if (r.warning) sessionStorage.setItem("vp-cal-warn", r.warning);
+            location.reload();
+        } catch (err) { vpToast(err.message, "err"); }
+    }
+    const w = sessionStorage.getItem("vp-cal-warn");
+    if (w) { sessionStorage.removeItem("vp-cal-warn"); vpToast(w, "warn"); }
+})();
+</script>
+}

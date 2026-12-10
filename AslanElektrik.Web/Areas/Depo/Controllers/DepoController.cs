@@ -1,0 +1,324 @@
+using System.Security.Claims;
+using AslanElektrik.Web.Data;
+using AslanElektrik.Web.Models;
+using AslanElektrik.Web.Services;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
+
+namespace AslanElektrik.Web.Areas.Depo.Controllers;
+
+public record MoveApiRequest(int ProductId, int LocationId, string Type, decimal Qty, string? Note, bool Force, int? JobId);
+public record QuickProductRequest(string Barcode, string Name, string? Unit, decimal? SellPrice);
+public record PositionRequest(double Lat, double Lng);
+
+/// <summary>
+/// depo.aslanerogluelektrik.com — telefonda çalışan saha ve depo uygulaması:
+/// barkodla stok giriş/çıkış/sayım, teknisyenin günlük işleri, fotoğraf/ölçüm/imza.
+/// </summary>
+[Area("Depo"), Authorize, Route("depo")]
+public class DepoController(AppDbContext db, StockService stock, JobService jobs, SignInManager<AppUser> signIn, UserManager<AppUser> users) : Controller
+{
+    private const string LocCookie = "ae_loc";
+    private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+    private bool IsOffice => User.IsInRole(Roles.Yonetici) || User.IsInRole(Roles.Ofis);
+
+    /* ---------- Giriş ---------- */
+    [AllowAnonymous, HttpGet("giris")]
+    public IActionResult Login(string? returnUrl)
+    {
+        if (User.Identity?.IsAuthenticated == true) return Redirect("/depo");
+        ViewData["ReturnUrl"] = returnUrl;
+        return View();
+    }
+
+    [AllowAnonymous, HttpPost("giris"), EnableRateLimiting("login")]
+    public async Task<IActionResult> Login(string username, string password, string? returnUrl)
+    {
+        ViewData["ReturnUrl"] = returnUrl;
+        var user = await users.FindByNameAsync((username ?? "").Trim().ToLowerInvariant());
+        if (user is null || !user.IsActive) { ViewData["Error"] = "Kullanıcı adı veya şifre hatalı."; return View(); }
+        var r = await signIn.PasswordSignInAsync(user, password ?? "", isPersistent: true, lockoutOnFailure: true);
+        if (r.IsLockedOut) { ViewData["Error"] = "Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin."; return View(); }
+        if (!r.Succeeded) { ViewData["Error"] = "Kullanıcı adı veya şifre hatalı."; return View(); }
+        return Redirect(!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : "/depo");
+    }
+
+    [HttpPost("cikis")]
+    public async Task<IActionResult> Logout()
+    {
+        await signIn.SignOutAsync();
+        return Redirect("/depo/giris");
+    }
+
+    [AllowAnonymous, HttpGet("manifest.webmanifest")]
+    public IActionResult Manifest() => new ContentResult
+    {
+        ContentType = "application/manifest+json",
+        Content = """
+        {"name":"Aslaneroğlu Saha & Depo","short_name":"Aslan Depo","start_url":"/depo","scope":"/depo","display":"standalone",
+         "background_color":"#0b1526","theme_color":"#0b1526","lang":"tr",
+         "icons":[{"src":"/img/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"/img/logo.png","sizes":"512x512","type":"image/png"}]}
+        """,
+    };
+
+    /* ---------- Ortak ---------- */
+    private async Task<List<StockLocation>> LocationsAsync() =>
+        await db.StockLocations.Where(l => l.IsActive).OrderBy(l => l.Kind).ThenBy(l => l.Sort).ThenBy(l => l.Name).ToListAsync();
+
+    /// <summary>Seçili stok yeri: çerez → kullanıcıya atanmış araç → varsayılan depo.</summary>
+    private async Task<int> CurrentLocationAsync(List<StockLocation> locs)
+    {
+        if (int.TryParse(Request.Cookies[LocCookie], out var id) && locs.Any(l => l.Id == id)) return id;
+        return locs.FirstOrDefault(l => l.AssignedUserId == UserId)?.Id ?? locs.First().Id;
+    }
+
+    private async Task<Job?> MyJobAsync(int id, bool full = false)
+    {
+        var q = full ? jobs.Full() : db.Jobs.Include(j => j.Customer);
+        var job = await q.FirstOrDefaultAsync(j => j.Id == id);
+        if (job is null) return null;
+        return IsOffice || job.TechnicianId == UserId ? job : null;
+    }
+
+    /* ---------- Ana ekran ---------- */
+    [HttpGet("")]
+    public async Task<IActionResult> Index()
+    {
+        var today = Tr.Today;
+        var from = Tr.DayStartUtc(today);
+        var to = Tr.DayStartUtc(today.AddDays(1));
+        var me = await db.Users.FindAsync(UserId);
+        ViewData["Me"] = me;
+        ViewData["Today"] = await db.Jobs.Include(j => j.Customer)
+            .Where(j => j.TechnicianId == UserId && j.Status != JobStatus.Iptal
+                && ((j.ScheduledStart >= from && j.ScheduledStart < to) || j.Status == JobStatus.Yolda || j.Status == JobStatus.Sahada))
+            .OrderBy(j => j.ScheduledStart).ToListAsync();
+        var locs = await LocationsAsync();
+        var loc = await CurrentLocationAsync(locs);
+        ViewData["Location"] = locs.First(l => l.Id == loc);
+        ViewData["LowCount"] = await db.StockLevels.CountAsync(l => l.LocationId == loc && l.MinQty != null && l.Qty < l.MinQty);
+        ViewData["Title"] = "Saha & Depo";
+        return View();
+    }
+
+    /* ---------- Barkod ---------- */
+    [HttpGet("tara")]
+    public async Task<IActionResult> Scan(int? konum, int? @is)
+    {
+        var locs = await LocationsAsync();
+        if (konum is int k && locs.Any(l => l.Id == k))
+            Response.Cookies.Append(LocCookie, k.ToString(), new CookieOptions { MaxAge = TimeSpan.FromDays(180), HttpOnly = true, SameSite = SameSiteMode.Lax, Secure = Request.IsHttps });
+        ViewData["Locations"] = locs;
+        ViewData["LocationId"] = konum is int kk && locs.Any(l => l.Id == kk) ? kk : await CurrentLocationAsync(locs);
+        if (@is is int jid) ViewData["Job"] = await MyJobAsync(jid);
+        ViewData["Recent"] = await db.StockMovements.Include(m => m.Product).Include(m => m.Location)
+            .Where(m => m.UserId == UserId).OrderByDescending(m => m.Id).Take(8).ToListAsync();
+        ViewData["Title"] = "Barkod okut";
+        return View();
+    }
+
+    private static object ProductDto(Product p, int locationId) => new
+    {
+        id = p.Id, name = p.Name, barcode = p.Barcode, brand = p.Brand, category = p.Category, unit = p.Unit, shelf = p.Shelf,
+        sellPrice = p.SellPrice, minStock = p.MinStock, total = p.TotalStock,
+        here = p.Levels.FirstOrDefault(l => l.LocationId == locationId)?.Qty ?? 0,
+        levels = p.Levels.Where(l => l.Qty != 0 && l.Location != null).Select(l => new { name = l.Location!.Name, qty = l.Qty }),
+    };
+
+    [HttpGet("api/urun")]
+    public async Task<IActionResult> FindProduct(string? barkod, int? id, int konum)
+    {
+        var q = db.Products.Include(p => p.Levels).ThenInclude(l => l.Location).Where(p => p.IsActive);
+        var p = id is int pid ? await q.FirstOrDefaultAsync(x => x.Id == pid)
+            : string.IsNullOrWhiteSpace(barkod) ? null : await q.FirstOrDefaultAsync(x => x.Barcode == barkod.Trim());
+        if (p is null) return NotFound(new { error = "Bu barkod kayıtlı değil." });
+        return Json(ProductDto(p, konum));
+    }
+
+    [HttpGet("api/ara")]
+    public async Task<IActionResult> SearchProducts(string? q)
+    {
+        if (string.IsNullOrWhiteSpace(q) || q.Trim().Length < 2) return Json(Array.Empty<object>());
+        var like = $"%{q.Trim()}%";
+        return Json(await db.Products.Where(p => p.IsActive && (EF.Functions.ILike(p.Name, like) || (p.Brand != null && EF.Functions.ILike(p.Brand, like))))
+            .OrderBy(p => p.Name).Take(12).Select(p => new { id = p.Id, name = p.Name, barcode = p.Barcode, unit = p.Unit }).ToListAsync());
+    }
+
+    [HttpPost("api/urun")]
+    public async Task<IActionResult> QuickProduct([FromBody] QuickProductRequest req)
+    {
+        var name = req.Name?.Trim() ?? "";
+        var code = req.Barcode?.Trim() ?? "";
+        if (name.Length < 2 || code.Length < 3 || code.Length > 64) return BadRequest(new { error = "Ürün adı ve barkod gerekli." });
+        if (await db.Products.AnyAsync(p => p.Barcode == code)) return Conflict(new { error = "Bu barkod zaten kayıtlı." });
+        var p = new Product { Name = name.Length > 200 ? name[..200] : name, Barcode = code, Unit = string.IsNullOrWhiteSpace(req.Unit) ? "adet" : req.Unit.Trim(), SellPrice = req.SellPrice };
+        db.Products.Add(p);
+        await db.SaveChangesAsync();
+        return Json(new { id = p.Id });
+    }
+
+    /// <summary>Stok hareketi; jobId verilirse malzeme iş emrine eklenir (stoktan düşerek).</summary>
+    [HttpPost("api/hareket")]
+    public async Task<IActionResult> Move([FromBody] MoveApiRequest req)
+    {
+        try
+        {
+            if (!await db.StockLocations.AnyAsync(l => l.Id == req.LocationId && l.IsActive)) return BadRequest(new { error = "Stok yeri bulunamadı." });
+            if (req.JobId is int jid)
+            {
+                if (await MyJobAsync(jid) is null) return NotFound(new { error = "İş bulunamadı." });
+                await jobs.AddMaterialAsync(jid, req.ProductId, req.LocationId, null, req.Qty, null, null, UserId, req.Force);
+            }
+            else
+            {
+                var type = req.Type switch { "giris" => MovementType.Giris, "cikis" => MovementType.Cikis, "sayim" => MovementType.Sayim, _ => (MovementType?)null };
+                if (type is null) return BadRequest(new { error = "Geçersiz işlem." });
+                if (type == MovementType.Sayim && !IsOffice && !await db.StockLocations.AnyAsync(l => l.Id == req.LocationId && l.AssignedUserId == UserId))
+                    return StatusCode(403, new { error = "Sayımı yalnızca kendi aracınızda yapabilirsiniz." });
+                await using var tx = await db.Database.BeginTransactionAsync();
+                await stock.ApplyAsync(req.ProductId, req.LocationId, type.Value, req.Qty, UserId, req.Note?.Trim(), force: req.Force);
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
+            }
+        }
+        catch (StockException ex) when (ex.NeedsForce) { return Conflict(new { error = ex.Message, needsForce = true }); }
+        catch (StockException ex) { return BadRequest(new { error = ex.Message }); }
+        catch (JobException ex) { return BadRequest(new { error = ex.Message }); }
+        catch (DbUpdateConcurrencyException) { return Conflict(new { error = "Stok aynı anda değişti, tekrar deneyin." }); }
+
+        var p = await db.Products.Include(x => x.Levels).ThenInclude(l => l.Location).FirstAsync(x => x.Id == req.ProductId);
+        return Json(ProductDto(p, req.LocationId));
+    }
+
+    /* ---------- Stok görüntüleme ---------- */
+    [HttpGet("stok")]
+    public async Task<IActionResult> Stock(string? q, int? konum)
+    {
+        var locs = await LocationsAsync();
+        var loc = konum is int k && locs.Any(l => l.Id == k) ? k : await CurrentLocationAsync(locs);
+        var query = db.Products.Include(p => p.Levels).Where(p => p.IsActive);
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var like = $"%{q.Trim()}%";
+            query = query.Where(p => p.Barcode == q.Trim() || EF.Functions.ILike(p.Name, like) || (p.Brand != null && EF.Functions.ILike(p.Brand, like)));
+        }
+        else query = query.Where(p => p.Levels.Any(l => l.LocationId == loc && l.Qty != 0));
+        ViewData["Locations"] = locs;
+        ViewData["LocationId"] = loc;
+        ViewData["Q"] = q;
+        ViewData["Title"] = "Stok";
+        return View(await query.OrderBy(p => p.Name).Take(200).ToListAsync());
+    }
+
+    /* ---------- İşlerim ---------- */
+    [HttpGet("isler")]
+    public async Task<IActionResult> Jobs()
+    {
+        var since = Tr.DayStartUtc(Tr.Today.AddDays(-1));
+        ViewData["Title"] = "İşlerim";
+        return View(await db.Jobs.Include(j => j.Customer)
+            .Where(j => j.TechnicianId == UserId && j.Status != JobStatus.Iptal && (j.Status != JobStatus.Tamamlandi || j.CompletedAt >= since))
+            .OrderBy(j => j.Status == JobStatus.Tamamlandi).ThenBy(j => j.ScheduledStart ?? DateTime.MaxValue).Take(60).ToListAsync());
+    }
+
+    [HttpGet("is/{id:int}")]
+    public async Task<IActionResult> Job(int id)
+    {
+        var job = await MyJobAsync(id, full: true);
+        if (job is null) return NotFound();
+        ViewData["Title"] = job.Title;
+        return View(job);
+    }
+
+    [HttpPost("is/{id:int}/durum")]
+    public async Task<IActionResult> JobStatusPost(int id, JobStatus status)
+    {
+        var job = await MyJobAsync(id);
+        if (job is null) return NotFound();
+        if (status is not (JobStatus.Yolda or JobStatus.Sahada or JobStatus.Tamamlandi or JobStatus.Planlandi)) return BadRequest();
+        try { await jobs.SetStatusAsync(job, status); TempData["Success"] = $"Durum: {Tr.Label(status)}"; }
+        catch (JobException ex) { TempData["Error"] = ex.Message; }
+        return Redirect($"/depo/is/{id}");
+    }
+
+    [HttpPost("is/{id:int}/kontrol/{itemId:int}")]
+    public async Task<IActionResult> Toggle(int id, int itemId, bool done)
+    {
+        if (await MyJobAsync(id) is null) return NotFound();
+        try { await jobs.ToggleChecklistAsync(id, itemId, done); } catch (JobException ex) { TempData["Error"] = ex.Message; }
+        return Redirect($"/depo/is/{id}#kontrol");
+    }
+
+    [HttpPost("is/{id:int}/foto"), RequestSizeLimit(60_000_000)]
+    public async Task<IActionResult> Photos(int id, List<IFormFile> files, PhotoKind kind)
+    {
+        if (await MyJobAsync(id) is null) return NotFound();
+        var n = await jobs.AddPhotosAsync(id, files, kind, null);
+        if (n == 0) TempData["Error"] = "Fotoğraf yüklenemedi."; else TempData["Success"] = $"{n} fotoğraf eklendi.";
+        return Redirect($"/depo/is/{id}#foto");
+    }
+
+    [HttpPost("is/{id:int}/olcum")]
+    public async Task<IActionResult> Measurement(int id, MeasurementType type, decimal value, string? point)
+    {
+        if (await MyJobAsync(id) is null) return NotFound();
+        try
+        {
+            var m = await jobs.AddMeasurementAsync(id, type, value, point, null, null, UserId);
+            if (m.IsOk) TempData["Success"] = "Ölçüm kaydedildi — uygun.";
+            else TempData["Error"] = $"Ölçüm sınır dışı! ({MeasurementRules.Limit(type)})";
+        }
+        catch (JobException ex) { TempData["Error"] = ex.Message; }
+        return Redirect($"/depo/is/{id}#olcum");
+    }
+
+    [HttpPost("is/{id:int}/imza")]
+    public async Task<IActionResult> Sign(int id, string? dataUrl, string? signedBy)
+    {
+        if (await MyJobAsync(id) is null) return NotFound();
+        try { await jobs.SaveSignatureAsync(id, dataUrl, signedBy); TempData["Success"] = "İmza kaydedildi."; }
+        catch (JobException ex) { TempData["Error"] = ex.Message; }
+        return Redirect($"/depo/is/{id}#imza");
+    }
+
+    [HttpPost("is/{id:int}/malzeme/{mid:int}/sil")]
+    public async Task<IActionResult> RemoveMaterial(int id, int mid)
+    {
+        if (await MyJobAsync(id) is null) return NotFound();
+        try { await jobs.RemoveMaterialAsync(id, mid, UserId); TempData["Success"] = "Malzeme kaldırıldı, stok iade edildi."; }
+        catch (Exception ex) when (ex is JobException or StockException) { TempData["Error"] = ex.Message; }
+        return Redirect($"/depo/is/{id}#malzeme");
+    }
+
+    /// <summary>Canlı saha haritası için son konum.</summary>
+    [HttpPost("api/konum")]
+    public async Task<IActionResult> Position([FromBody] PositionRequest req)
+    {
+        if (req.Lat is < -90 or > 90 || req.Lng is < -180 or > 180) return BadRequest();
+        var me = await db.Users.FindAsync(UserId);
+        if (me is null) return Unauthorized();
+        me.LastLat = Math.Round(req.Lat, 6);
+        me.LastLng = Math.Round(req.Lng, 6);
+        me.LastSeenAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        return Ok(new { ok = true });
+    }
+
+    [HttpGet("sifre")]
+    public IActionResult Password() { ViewData["Title"] = "Şifre"; return View(); }
+
+    [HttpPost("sifre")]
+    public async Task<IActionResult> Password(string currentPassword, string newPassword)
+    {
+        var u = await users.GetUserAsync(User);
+        if (u is null) return Challenge();
+        var r = await users.ChangePasswordAsync(u, currentPassword ?? "", newPassword ?? "");
+        if (!r.Succeeded) { TempData["Error"] = string.Join(" ", r.Errors.Select(e => e.Description)); return Redirect("/depo/sifre"); }
+        await signIn.RefreshSignInAsync(u);
+        TempData["Success"] = "Şifreniz değiştirildi.";
+        return Redirect("/depo");
+    }
+}

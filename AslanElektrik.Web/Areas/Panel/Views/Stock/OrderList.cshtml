@@ -1,0 +1,47 @@
+@model List<AslanElektrik.Web.Areas.Panel.Controllers.OrderLine>
+@{ var supplier = Model.Where(l => l.Location == null).ToList(); var refill = Model.Where(l => l.Location != null).ToList(); }
+<div class="page-head">
+    <div><h1>Sipariş listesi</h1><p>Kritik seviyenin altındaki ürünler ve tamamlanması gereken araç stokları</p></div>
+    <div class="page-head__actions"><a class="btn" href="/panel/stok/siparis.csv"><i class="fas fa-file-csv"></i>Tedarikçi listesi (CSV)</a><button class="btn" onclick="print()"><i class="fas fa-print"></i>Yazdır</button></div>
+</div>
+<partial name="_Tabs" />
+<div class="card">
+    <div class="card__head"><h2><i class="fas fa-shopping-cart"></i>Tedarikçiden sipariş</h2><span class="muted small">Önerilen = kritik seviyenin 2 katına tamamlama</span></div>
+    <div class="card__body--flush">
+        @if (supplier.Count == 0) { <div class="empty"><i class="fas fa-check-circle"></i>Kritik seviyenin altında ürün yok.</div> }
+        else
+        {
+            <div class="table-wrap"><table class="table">
+                <thead><tr><th>Ürün</th><th>Marka</th><th class="right">Mevcut</th><th class="right">Kritik</th><th class="right">Önerilen sipariş</th><th class="right">Tahmini tutar</th></tr></thead>
+                <tbody>
+                    @foreach (var l in supplier)
+                    {
+                        <tr><td><a href="/panel/stok/urun/@l.Product.Id">@l.Product.Name</a><div class="small muted mono">@l.Product.Barcode</div></td><td class="small">@l.Product.Brand</td>
+                            <td class="right bad">@Tr.Num(l.Current)</td><td class="right">@Tr.Num(l.Min)</td>
+                            <td class="right strong">@Tr.Num(l.Suggested) @l.Product.Unit</td><td class="right">@Tr.Money(l.Suggested * (l.Product.BuyPrice ?? 0))</td></tr>
+                    }
+                </tbody>
+                <tfoot><tr><td colspan="5">Toplam</td><td class="right">@Tr.Money(supplier.Sum(l => l.Suggested * (l.Product.BuyPrice ?? 0)))</td></tr></tfoot>
+            </table></div>
+        }
+    </div>
+</div>
+<div class="card">
+    <div class="card__head"><h2><i class="fas fa-truck-loading"></i>Araç / konum tamamlama</h2><span class="muted small">Depodan transfer ile tamamlayın</span></div>
+    <div class="card__body--flush">
+        @if (refill.Count == 0) { <div class="empty">Tamamlanacak araç stoğu yok. Ürün sayfasından konum bazlı kritik seviye girebilirsiniz.</div> }
+        else
+        {
+            <div class="table-wrap"><table class="table">
+                <thead><tr><th>Konum</th><th>Ürün</th><th class="right">Mevcut</th><th class="right">Hedef</th><th class="right">Eksik</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var l in refill)
+                    {
+                        <tr><td>@l.Location!.Name</td><td>@l.Product.Name</td><td class="right warn">@Tr.Num(l.Current)</td><td class="right">@Tr.Num(l.Min)</td>
+                            <td class="right strong">@Tr.Num(l.Suggested) @l.Product.Unit</td><td class="actions"><a class="btn btn--sm" href="/panel/stok/urun/@l.Product.Id">Transfer →</a></td></tr>
+                    }
+                </tbody>
+            </table></div>
+        }
+    </div>
+</div>

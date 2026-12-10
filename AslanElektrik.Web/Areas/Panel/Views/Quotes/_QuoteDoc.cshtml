@@ -1,0 +1,37 @@
+@model Quote
+@{
+    var S = Html.Settings();
+    var head = ("TEKLİF", Model.No, Tr.Date(Model.SentAt ?? Model.CreatedAt));
+    var phone = Model.Customer?.Phone ?? Model.CustomerPhone;
+}
+<div class="doc">
+    <partial name="_DocHead" model="head" />
+    <div class="two">
+        <div><h3>Sayın</h3><div><strong>@Model.DisplayCustomer</strong></div><div>@Model.Address</div><div>@phone</div>
+            @if (Model.Customer?.TaxNumber != null) { <div>VKN/TCKN: @Model.Customer.TaxNumber @Model.Customer.TaxOffice</div> }</div>
+        <div><h3>Konu</h3><div><strong>@Model.Title</strong></div>
+            @if (Model.ValidUntil != null) { <div>Geçerlilik tarihi: @Tr.Date(Model.ValidUntil)</div> }
+            @if (!string.IsNullOrWhiteSpace(Model.PaymentTerms)) { <div>Ödeme: @Model.PaymentTerms</div> }</div>
+    </div>
+    <h3>Kalemler</h3>
+    <table>
+        <thead><tr><th style="width:36px">#</th><th>Açıklama</th><th style="text-align:right">Miktar</th><th style="text-align:right">Birim fiyat</th><th style="text-align:right">Tutar</th></tr></thead>
+        <tbody>
+            @{ var n = 1; }
+            @foreach (var i in Model.Items)
+            {
+                <tr><td>@(n++)</td><td>@i.Description</td><td style="text-align:right" class="nowrap">@Tr.Num(i.Qty) @i.Unit</td>
+                    <td style="text-align:right" class="nowrap">@Tr.Money(i.UnitPrice)</td><td style="text-align:right" class="nowrap">@Tr.Money(i.Qty * i.UnitPrice)</td></tr>
+            }
+        </tbody>
+    </table>
+    <div class="totals" style="margin-top:12px">
+        <div><span>Ara toplam</span><span>@Tr.Money(Model.SubTotal)</span></div>
+        <div><span>KDV %@Tr.Num(Model.VatRate)</span><span>@Tr.Money(Model.VatAmount)</span></div>
+        <div class="grand"><span>Genel toplam</span><span>@Tr.Money(Model.GrandTotal)</span></div>
+    </div>
+    @if (!string.IsNullOrWhiteSpace(Model.Notes)) { <h3>Notlar</h3><div style="white-space:pre-line;font-size:13px">@Model.Notes</div> }
+    @if (!string.IsNullOrWhiteSpace(S.Get("iban"))) { <h3>Banka</h3><div style="font-size:13px">IBAN: <strong>@S.Get("iban")</strong></div> }
+    <div class="doc__sign"><div>Aslaneroğlu Elektrik<br /><strong>@S.Get("owner_name")</strong></div><div>Müşteri onayı</div></div>
+    <div class="doc__foot">@S.Get("site_name") · @S.Get("phone") · aslanerogluelektrik.com</div>
+</div>

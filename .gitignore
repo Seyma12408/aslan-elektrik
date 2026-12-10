@@ -1,0 +1,27 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.vscode/
+publish/
+
+# Çalışma verisi (yüklenen dosyalar, belgeler) — sunucuda yedeklenir, repoya girmez
+AslanElektrik.Web/App_Data/
+
+# Lisanslı tema paketi (Envato) ve ham kaynak dosyalar
+_tema/
+_kaynak/
+
+# Gizli bilgiler
+.env
+*.env
+appsettings.Production.json
+secrets.json
+
+# Diğer
+*.log
+node_modules/
+Thumbs.db
+.DS_Store

@@ -1,0 +1,64 @@
+@{
+    ViewData["Title"] = "Projelerimiz";
+    var projects = (List<SiteProject>)ViewBag.Projects;
+    var cats = projects.Select(p => p.Category).Distinct().OrderBy(c => c).ToList();
+}
+<partial name="_PageHeader" model='("Projelerimiz", (string?)null, (string?)null)' />
+<section class="project-three ae-inner">
+    <div class="container">
+        @if (projects.Count == 0)
+        {
+            <div class="ae-empty">
+                <i class="fas fa-bolt"></i>
+                <h3>Projelerimiz çok yakında burada</h3>
+                <p>Tamamladığımız işlerin fotoğraflarını paylaşmaya hazırlanıyoruz. Bu arada bizi arayarak referanslarımızı sorabilirsiniz.</p>
+            </div>
+        }
+        else
+        {
+            @if (cats.Count > 1)
+            {
+                <div class="project-three__menu-box">
+                    <ul class="project-filter clearfix post-filter has-dynamic-filters-counter list-unstyled">
+                        <li data-filter=".filter-item" class="active"><span class="filter-text">Tümü</span></li>
+                        @foreach (var c in cats)
+                        {
+                            <li data-filter=".cat-@c.ToString().ToLowerInvariant()"><span class="filter-text">@Tr.Label(c)</span></li>
+                        }
+                    </ul>
+                </div>
+            }
+            <div class="row filter-layout masonary-layout">
+                @foreach (var p in projects)
+                {
+                    <div class="col-xl-4 col-lg-4 col-md-6 filter-item cat-@p.Category.ToString().ToLowerInvariant()">
+                        <div class="project-three__single">
+                            <div class="project-three__img-box">
+                                <div class="project-three__img">
+                                    @if (p.ImagePath is not null)
+                                    {
+                                        <img src="@p.ImagePath" alt="@p.Title" loading="lazy">
+                                        <div class="project-three__arrow"><a class="img-popup" href="@p.ImagePath" aria-label="Büyüt"><span class="icon-plus"></span></a></div>
+                                    }
+                                    else
+                                    {
+                                        <div class="ae-img-fallback ae-img-fallback--project"><i class="fas fa-bolt"></i></div>
+                                    }
+                                    <div class="project-three__content">
+                                        <h2><a href="#">@p.Title</a></h2>
+                                        <p>@(p.Location ?? Tr.Label(p.Category))@(p.DoneAt is not null ? " · " + Tr.Month(p.DoneAt) : "")</p>
+                                    </div>
+                                </div>
+                            </div>
+                            @if (!string.IsNullOrEmpty(p.Summary))
+                            {
+                                <p class="ae-project-summary">@p.Summary</p>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</section>
+<partial name="_CtaBand" />

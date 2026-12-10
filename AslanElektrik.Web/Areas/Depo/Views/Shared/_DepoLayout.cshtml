@@ -1,0 +1,65 @@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Xsrf
+@{
+    var path = Context.Request.Path.Value ?? "";
+    string A(string p, bool exact = false) => (exact ? path.TrimEnd('/') == p : path.StartsWith(p)) ? "is-active" : "";
+    var isOffice = User.IsInRole(Roles.Yonetici) || User.IsInRole(Roles.Ofis);
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#0b1526" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="csrf" content="@Xsrf.GetAndStoreTokens(Context).RequestToken" />
+    <link rel="manifest" href="/depo/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
+    <link rel="icon" href="/favicon.ico" />
+    <title>@ViewData["Title"] · Aslan Saha</title>
+    <link rel="stylesheet" href="/tema/css/font-awesome-all.css" />
+    <link rel="stylesheet" href="/css/panel.css" asp-append-version="true" />
+    <link rel="stylesheet" href="/css/depo.css" asp-append-version="true" />
+</head>
+<body class="dp">
+    <header class="dp-top">
+        @if (ViewData["Back"] is string back) { <a class="dp-top__btn" href="@back" aria-label="Geri"><i class="fas fa-chevron-left"></i></a> }
+        else { <a class="dp-top__brand" href="/depo"><img src="/img/logo-256.png" alt="" width="34" height="34" /></a> }
+        <h1>@ViewData["Title"]</h1>
+        <div class="vp-dd">
+            <button class="dp-top__btn" type="button" data-dd aria-label="Menü"><i class="fas fa-user-circle"></i></button>
+            <div class="vp-dd__menu vp-dd__menu--right">
+                <span class="small muted" style="padding:6px 12px">@User.Identity!.Name</span>
+                @if (isOffice) { <a href="/panel"><i class="fas fa-th-large"></i>Yönetim paneli</a> }
+                <a href="/depo/sifre"><i class="fas fa-key"></i>Şifre değiştir</a>
+                <form action="/depo/cikis" method="post"><button type="submit"><i class="fas fa-sign-out-alt"></i>Çıkış</button></form>
+            </div>
+        </div>
+    </header>
+    <main class="dp-main">
+        @if (TempData["Success"] is string ok) { <div class="flash flash--ok"><i class="fas fa-check-circle"></i>@ok</div> }
+        @if (TempData["Error"] is string err) { <div class="flash flash--err"><i class="fas fa-exclamation-triangle"></i>@err</div> }
+        @RenderBody()
+    </main>
+    <nav class="dp-nav">
+        <a class="@A("/depo", true)" href="/depo"><i class="fas fa-home"></i><span>Ana sayfa</span></a>
+        <a class="@A("/depo/is")" href="/depo/isler"><i class="fas fa-clipboard-list"></i><span>İşlerim</span></a>
+        <a class="dp-nav__scan @A("/depo/tara")" href="/depo/tara"><i class="fas fa-barcode"></i><span>Okut</span></a>
+        <a class="@A("/depo/stok")" href="/depo/stok"><i class="fas fa-boxes"></i><span>Stok</span></a>
+    </nav>
+    <script src="/js/panel.js" asp-append-version="true"></script>
+    <script>
+    // Konum paylaşımı (saha haritası): uygulama açıkken en fazla 2 dakikada bir
+    (function () {
+        if (!navigator.geolocation || !window.isSecureContext) return;
+        const last = +sessionStorage.getItem("ae-pos") || 0;
+        if (Date.now() - last < 120000) return;
+        navigator.geolocation.getCurrentPosition((p) => {
+            sessionStorage.setItem("ae-pos", Date.now());
+            vpFetch("/depo/api/konum", { lat: p.coords.latitude, lng: p.coords.longitude }).catch(() => {});
+        }, () => {}, { enableHighAccuracy: false, maximumAge: 60000, timeout: 10000 });
+    })();
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

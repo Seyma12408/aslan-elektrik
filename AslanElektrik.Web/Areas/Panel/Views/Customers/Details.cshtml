@@ -1,0 +1,140 @@
+@model AslanElektrik.Web.Areas.Panel.Controllers.CustomerCardVm
+@{ var c = Model.Customer; }
+<div class="page-head">
+    <div>
+        <div class="crumbs"><a href="/panel/musteriler">Müşteriler</a> / @c.Name</div>
+        <div class="job-head"><h1>@c.Name</h1><span class="chip chip--slate chip--plain">@Tr.Label(c.Type)</span></div>
+        <p>Müşteri @Tr.Date(c.CreatedAt) tarihinden beri</p>
+    </div>
+    <div class="page-head__actions">
+        @if (c.Phone != null)
+        {
+            <a class="btn" href="@Tr.TelHref(c.Phone)"><i class="fas fa-phone"></i>Ara</a>
+            <a class="btn btn--wa" target="_blank" rel="noopener" href="https://wa.me/@Tr.WhatsAppNumber(c.Phone)"><i class="fab fa-whatsapp"></i>WhatsApp</a>
+        }
+        <a class="btn" href="/panel/teklifler/yeni?musteri=@c.Id"><i class="fas fa-file-invoice"></i>Teklif</a>
+        <a class="btn btn--primary" href="/panel/isler/yeni?musteri=@c.Id"><i class="fas fa-plus"></i>İş emri</a>
+        <a class="btn btn--dark btn--icon" href="/panel/musteriler/@c.Id/duzenle" title="Düzenle"><i class="fas fa-pen"></i></a>
+    </div>
+</div>
+
+<div class="grid grid-4" style="margin-bottom:18px">
+    <div class="card kpi"><div class="kpi__label">Toplam iş</div><div class="kpi__value">@Model.Jobs.Count</div><div class="kpi__sub">@Model.Jobs.Count(j => j.Status == JobStatus.Tamamlandi) tamamlandı</div></div>
+    <div class="card kpi"><div class="kpi__label">Toplam ciro (KDV dahil)</div><div class="kpi__value">@Tr.Money0(Model.Revenue)</div></div>
+    <div class="card kpi"><div class="kpi__label">Açık bakiye</div><div class="kpi__value @(Model.Balance > 0 ? "bad" : "")">@Tr.Money0(Model.Balance)</div></div>
+    <div class="card kpi"><div class="kpi__label">Teklif</div><div class="kpi__value">@Model.Quotes.Count</div><div class="kpi__sub">@Model.Quotes.Count(q => q.Status is QuoteStatus.Kabul or QuoteStatus.IseDonustu) kabul</div></div>
+</div>
+
+<div class="grid grid-side">
+    <div class="stack">
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-address-card"></i>Bilgiler</h2></div>
+            <div class="card__body">
+                <dl class="dl">
+                    <dt>Telefon</dt><dd>@(c.Phone ?? "—")</dd>
+                    <dt>E-posta</dt><dd>@(c.Email ?? "—")</dd>
+                    <dt>Adres</dt><dd>@(c.Address ?? "—") @c.District
+                        @if (c.Address != null) { <a class="small" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=@Uri.EscapeDataString(c.Address)">Harita ↗</a> }</dd>
+                    @if (c.TaxNumber != null) { <dt>Vergi</dt><dd>@c.TaxNumber @c.TaxOffice</dd> }
+                    <dt>Sözleşme</dt><dd>@(c.ContractRenewal is null ? "—" : "Yenileme: " + Tr.Date(c.ContractRenewal))</dd>
+                </dl>
+                @if (!string.IsNullOrWhiteSpace(c.Notes)) { <div style="white-space:pre-line;background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:12px" class="small">@c.Notes</div> }
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-bell"></i>Hatırlatmalar</h2></div>
+            <div class="card__body--flush">
+                @if (Model.Reminders.Count == 0) { <div class="empty" style="padding:20px">Yaklaşan bakım veya ölçüm yok.</div> }
+                @foreach (var a in Model.Reminders)
+                {
+                    <div class="alert-row alert-row--@a.Kind"><span class="alert-row__icon"><i class="@a.Icon"></i></span><div><strong>@a.Text</strong><div class="small muted">@a.Sub</div></div></div>
+                }
+            </div>
+        </div>
+
+        <div class="card" id="ekipman">
+            <div class="card__head"><h2><i class="fas fa-tools"></i>Ekipman</h2><span class="muted small">pano, jeneratör, paratoner…</span></div>
+            <div class="card__body--flush">
+                <ul class="list">
+                    @foreach (var e in c.Equipment)
+                    {
+                        <li>
+                            <div class="list__main"><span class="list__title">@e.Name</span><div class="list__sub">@(e.Year is null ? "" : e.Year + " · ")@e.Note</div></div>
+                            <form method="post" action="/panel/musteriler/@c.Id/ekipman/@e.Id" class="inline-form" title="Sonraki bakım">
+                                <input class="input input--sm" type="date" name="nextMaintenance" value="@Tr.InputDate(e.NextMaintenance)" data-autosubmit style="width:140px" />
+                            </form>
+                            <form method="post" action="/panel/musteriler/@c.Id/ekipman/@e.Id/sil" class="inline-form" data-confirm="Ekipman silinsin mi?"><button class="btn btn--ghost btn--sm btn--icon" aria-label="Sil"><i class="fas fa-times"></i></button></form>
+                        </li>
+                    }
+                </ul>
+                <form method="post" action="/panel/musteriler/@c.Id/ekipman" class="form-grid" style="padding:12px 18px">
+                    <label class="field span-8"><span>Ekipman</span><input name="name" required maxlength="120" placeholder="ör. Kompanzasyon panosu" /></label>
+                    <label class="field span-4"><span>Yıl</span><input name="year" type="number" min="1950" max="2100" /></label>
+                    <label class="field span-6"><span>Sonraki bakım</span><input name="nextMaintenance" type="date" /></label>
+                    <label class="field span-6"><span>Not</span><input name="note" maxlength="300" /></label>
+                    <div class="form-actions"><button class="btn btn--dark"><i class="fas fa-plus"></i>Ekle</button></div>
+                </form>
+            </div>
+        </div>
+        <form method="post" action="/panel/musteriler/@c.Id/sil" data-confirm="Müşteri silinsin mi?"><button class="btn btn--sm btn--danger"><i class="fas fa-trash"></i>Müşteriyi sil</button></form>
+    </div>
+
+    <div class="stack">
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-history"></i>İş geçmişi</h2></div>
+            <div class="card__body--flush">
+                @if (Model.Jobs.Count == 0) { <div class="empty"><i class="fas fa-clipboard"></i>Henüz iş yok.</div> }
+                else
+                {
+                    <div class="table-wrap"><table class="table">
+                        <thead><tr><th>No</th><th>İş</th><th>Tarih</th><th>Teknisyen</th><th class="right">Tutar</th><th>Durum</th></tr></thead>
+                        <tbody>
+                            @foreach (var j in Model.Jobs)
+                            {
+                                <tr><td class="mono"><a href="/panel/isler/@j.Id">@j.No</a></td><td>@j.Title<div class="small muted">@Tr.Label(j.Type)</div></td>
+                                    <td class="nowrap small">@Tr.Date(j.CompletedAt ?? j.ScheduledStart ?? j.CreatedAt)</td>
+                                    <td class="small">@j.Technician?.DisplayName</td>
+                                    <td class="right nowrap">@Tr.Money(j.GrandTotal)@if (j.Status == JobStatus.Tamamlandi && j.GrandTotal > j.PaidAmount) { <div class="small bad">kalan @Tr.Money(j.GrandTotal - j.PaidAmount)</div> }</td>
+                                    <td><span class="chip chip--@Tr.Css(j.Status)">@Tr.Label(j.Status)</span></td></tr>
+                            }
+                        </tbody>
+                    </table></div>
+                }
+            </div>
+        </div>
+        @if (Model.Quotes.Count > 0)
+        {
+            <div class="card">
+                <div class="card__head"><h2><i class="fas fa-file-invoice"></i>Teklifler</h2></div>
+                <div class="card__body--flush"><div class="table-wrap"><table class="table">
+                    <tbody>
+                        @foreach (var q in Model.Quotes)
+                        {
+                            <tr><td class="mono"><a href="/panel/teklifler/@q.Id">@q.No</a></td><td>@q.Title</td><td class="small">@Tr.Date(q.CreatedAt)</td>
+                                <td class="right">@Tr.Money(q.GrandTotal)</td><td><span class="chip chip--@Tr.Css(q.Status)">@Tr.Label(q.Status)</span></td></tr>
+                        }
+                    </tbody>
+                </table></div></div>
+            </div>
+        }
+        @if (Model.Measurements.Count > 0)
+        {
+            <div class="card">
+                <div class="card__head"><h2><i class="fas fa-tachometer-alt"></i>Ölçüm arşivi</h2></div>
+                <div class="card__body--flush"><div class="table-wrap"><table class="table">
+                    <thead><tr><th>Tarih</th><th>Tür</th><th>Nokta</th><th class="right">Değer</th><th>Sonuç</th><th>Sonraki</th></tr></thead>
+                    <tbody>
+                        @foreach (var m in Model.Measurements)
+                        {
+                            <tr><td class="small">@Tr.Date(m.MeasuredAt)</td><td>@Tr.Label(m.Type)</td><td class="small">@m.Point</td>
+                                <td class="right nowrap">@Tr.Num(m.Value) @MeasurementRules.Unit(m.Type)</td>
+                                <td>@if (m.IsOk) { <span class="meas-ok">Uygun</span> } else { <span class="meas-bad">Uygunsuz</span> }</td>
+                                <td class="small">@Tr.Date(m.NextDue)</td></tr>
+                        }
+                    </tbody>
+                </table></div></div>
+            </div>
+        }
+    </div>
+</div>

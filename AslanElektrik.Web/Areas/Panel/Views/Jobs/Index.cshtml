@@ -1,0 +1,74 @@
+@model AslanElektrik.Web.Areas.Panel.Controllers.JobListVm
+@{
+    int C(JobStatus s) => Model.Counts.GetValueOrDefault(s);
+    var open = C(JobStatus.Bekliyor) + C(JobStatus.Planlandi) + C(JobStatus.Yolda) + C(JobStatus.Sahada);
+}
+<div class="page-head">
+    <div><h1>İş Emirleri</h1><p>@open açık iş · @C(JobStatus.Bekliyor) atanmamış</p></div>
+    <div class="page-head__actions"><a class="btn btn--primary" href="/panel/isler/yeni"><i class="fas fa-plus"></i>Yeni iş emri</a></div>
+</div>
+
+<div class="filters">
+    <div class="seg">
+        <a class="@(Model.Status == null && !Model.Open && Model.Priority == null ? "is-active" : "")" href="/panel/isler">Tümü</a>
+        <a class="@(Model.Open ? "is-active" : "")" href="?acik=true">Açık<em>@open</em></a>
+        @foreach (var s in Enum.GetValues<JobStatus>())
+        {
+            <a class="@(Model.Status == s ? "is-active" : "")" href="?durum=@s">@Tr.Label(s)<em>@C(s)</em></a>
+        }
+    </div>
+</div>
+<form class="filters" method="get">
+    @if (Model.Status != null) { <input type="hidden" name="durum" value="@Model.Status" /> }
+    @if (Model.Open) { <input type="hidden" name="acik" value="true" /> }
+    <input class="input" type="search" name="q" value="@Model.Q" placeholder="İş no, başlık, müşteri, adres…" />
+    <select class="select" name="tip" data-autosubmit>
+        <option value="">Tüm iş türleri</option>
+        @foreach (var t in Enum.GetValues<JobType>()) { <option value="@t" selected="@(Model.Type == t)">@Tr.Label(t)</option> }
+    </select>
+    <select class="select" name="teknisyen" data-autosubmit>
+        <option value="">Tüm teknisyenler</option>
+        @foreach (var u in Model.Technicians) { <option value="@u.Id" selected="@(Model.Technician == u.Id)">@u.DisplayName</option> }
+    </select>
+    <select class="select" name="oncelik" data-autosubmit>
+        <option value="">Tüm öncelikler</option>
+        <option value="Acil" selected="@(Model.Priority == JobPriority.Acil)">Yalnızca acil (açık)</option>
+    </select>
+    <button class="btn" type="submit"><i class="fas fa-filter"></i>Filtrele</button>
+</form>
+
+<div class="card">
+    @if (Model.Jobs.Count == 0)
+    {
+        <div class="empty"><i class="fas fa-clipboard-list"></i><strong>İş emri bulunamadı</strong>Filtreleri değiştirin ya da yeni bir iş emri oluşturun.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>No</th><th>İş</th><th>Müşteri</th><th>Teknisyen</th><th>Planlanan</th><th>Durum</th></tr></thead>
+                <tbody>
+                    @foreach (var j in Model.Jobs)
+                    {
+                        <tr>
+                            <td class="mono nowrap"><a href="/panel/isler/@j.Id">@j.No</a></td>
+                            <td>
+                                <a class="row-link" href="/panel/isler/@j.Id">@j.Title</a>
+                                @if (j.Priority == JobPriority.Acil && j.Status != JobStatus.Tamamlandi) { <span class="chip chip--urgent" style="margin-left:6px">ACİL</span> }
+                                <div class="small muted">@Tr.Label(j.Type)</div>
+                            </td>
+                            <td>@(j.Customer?.Name ?? "—")<div class="small muted">@j.Address</div></td>
+                            <td class="nowrap">
+                                @if (j.Technician != null) { <span class="avatar avatar--sm" style="--c:@j.Technician.Color">@j.Technician.Initials</span> @j.Technician.DisplayName }
+                                else { <span class="muted">—</span> }
+                            </td>
+                            <td class="nowrap">@(j.ScheduledStart is null ? "—" : Tr.DateTimeText(j.ScheduledStart))</td>
+                            <td><span class="chip chip--@Tr.Css(j.Status)">@Tr.Label(j.Status)</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <partial name="_Pager" model="(Model.Page, Model.Pages)" />
+    }
+</div>

@@ -1,0 +1,25 @@
+@model List<Product>
+@{ var locs = (List<StockLocation>)ViewData["Locations"]!; var loc = (int)ViewData["LocationId"]!; }
+<form method="get" class="scan-loc">
+    <select name="konum" data-autosubmit aria-label="Stok yeri">@foreach (var l in locs) { <option value="@l.Id" selected="@(l.Id == loc)">@l.Name</option> }</select>
+</form>
+<form method="get" class="scan-manual">
+    <input type="hidden" name="konum" value="@loc" />
+    <input type="search" name="q" value="@ViewData["Q"]" placeholder="Ürün ara…" style="font-family:inherit" />
+    <button class="btn btn--dark"><i class="fas fa-search"></i></button>
+</form>
+<div class="card">
+    @if (Model.Count == 0) { <div class="empty"><i class="fas fa-box-open"></i>Bu konumda ürün yok.</div> }
+    <ul class="list">
+        @foreach (var p in Model)
+        {
+            var here = p.Levels.FirstOrDefault(l => l.LocationId == loc);
+            var lowHere = here?.MinQty != null && here.Qty < here.MinQty;
+            <li>
+                <div class="list__main"><span class="list__title">@p.Name</span><div class="list__sub">@p.Barcode @(p.Shelf is null ? "" : "· Raf " + p.Shelf) · toplam @Tr.Num(p.TotalStock)</div></div>
+                <strong class="@(here?.Qty < 0 || lowHere ? "bad" : "")">@Tr.Num(here?.Qty ?? 0) <small class="muted">@p.Unit</small></strong>
+                <a class="btn btn--sm btn--icon" href="/depo/tara?konum=@loc#urun=@p.Id" aria-label="İşlem"><i class="fas fa-exchange-alt"></i></a>
+            </li>
+        }
+    </ul>
+</div>

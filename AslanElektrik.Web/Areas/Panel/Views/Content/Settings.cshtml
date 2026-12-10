@@ -1,0 +1,71 @@
+@model Dictionary<string, string>
+@{
+    string V(string k) => Model.Get(k);
+}
+<partial name="_Tabs" />
+<form method="post" action="/panel/site/ayarlar" enctype="multipart/form-data">
+<div class="grid grid-2">
+    <div class="stack">
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-building"></i>Firma bilgileri</h2></div>
+            <div class="card__body form-grid">
+                <label class="field span-6"><span>Firma adı</span><input name="site_name" value="@V("site_name")" /></label>
+                <label class="field span-6"><span>Yetkili</span><input name="owner_name" value="@V("owner_name")" /></label>
+                <label class="field span-6"><span>Telefon</span><input name="phone" value="@V("phone")" /></label>
+                <label class="field span-6"><span>WhatsApp (90 ile)</span><input name="whatsapp" value="@V("whatsapp")" placeholder="905333163365" /></label>
+                <label class="field span-6"><span>E-posta</span><input name="email" type="email" value="@V("email")" /></label>
+                <label class="field span-6"><span>Hizmet bölgesi</span><input name="service_area" value="@V("service_area")" /></label>
+                <label class="field"><span>Adres</span><input name="address" value="@V("address")" /></label>
+                <label class="field"><span>Çalışma saatleri</span><input name="hours" value="@V("hours")" /></label>
+                <label class="field span-6"><span>Instagram adresi</span><input name="instagram" value="@V("instagram")" placeholder="https://instagram.com/…" /></label>
+                <label class="field span-6"><span>Facebook adresi</span><input name="facebook" value="@V("facebook")" /></label>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-file-invoice"></i>Teklif & iş varsayılanları</h2></div>
+            <div class="card__body form-grid">
+                <label class="field span-4"><span>Saatlik işçilik ₺</span><input name="labor_rate" value="@V("labor_rate")" inputmode="decimal" /></label>
+                <label class="field span-4"><span>Saatlik maliyet ₺</span><input name="labor_cost_rate" value="@V("labor_cost_rate")" inputmode="decimal" /></label>
+                <label class="field span-4"><span>KDV %</span><input name="vat_rate" value="@V("vat_rate")" inputmode="decimal" /></label>
+                <label class="field span-4"><span>Teklif geçerliliği (gün)</span><input name="quote_validity_days" value="@V("quote_validity_days")" inputmode="numeric" /></label>
+                <label class="field span-8"><span>Ödeme koşulu</span><input name="quote_payment_terms" value="@V("quote_payment_terms")" /></label>
+                <label class="field"><span>Teklif notu</span><textarea name="quote_notes" rows="3">@V("quote_notes")</textarea></label>
+                <label class="field span-6"><span>IBAN</span><input name="iban" value="@V("iban")" /></label>
+                <label class="field span-6"><span>Vergi bilgisi (belgelerde)</span><input name="tax_info" value="@V("tax_info")" placeholder="Ceyhan VD · 1234567890" /></label>
+            </div>
+        </div>
+    </div>
+    <div class="stack">
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-home"></i>Ana sayfa</h2></div>
+            <div class="card__body form-grid">
+                <label class="check"><input type="checkbox" name="intro_enabled" value="1" checked="@(V("intro_enabled") == "1")" /> Açılışta şimşek animasyonu göster</label>
+                <label class="field"><span>Üst başlık</span><input name="hero_subtitle" value="@V("hero_subtitle")" /></label>
+                <label class="field"><span>Büyük başlık (ikinci satır için | kullanın)</span><input name="hero_title" value="@V("hero_title")" /></label>
+                <label class="field"><span>Giriş metni</span><textarea name="hero_text" rows="3">@V("hero_text")</textarea></label>
+                <label class="field"><span>Hakkımızda başlığı</span><input name="about_title" value="@V("about_title")" /></label>
+                <label class="field"><span>Hakkımızda metni</span><textarea name="about_text" rows="5">@V("about_text")</textarea></label>
+                <label class="field span-4"><span>Tecrübe (yıl)</span><input name="years_experience" value="@V("years_experience")" placeholder="boş = gizli" /></label>
+                <label class="field span-4"><span>Tamamlanan proje</span><input name="stat_projects" value="@V("stat_projects")" /></label>
+                <label class="field span-4"><span>Mutlu müşteri</span><input name="stat_customers" value="@V("stat_customers")" /></label>
+                <label class="field"><span>Arama motoru açıklaması</span><textarea name="meta_description" rows="2" maxlength="300">@V("meta_description")</textarea></label>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card__head"><h2><i class="far fa-images"></i>Fotoğraflar</h2><span class="muted small">Boşsa logolu şimşek görseli gösterilir</span></div>
+            <div class="card__body form-grid">
+                @foreach (var (key, label) in new[] { ("about_image_1", "Hakkımızda — büyük"), ("about_image_2", "Hakkımızda — küçük"), ("why_image", "Neden biz") })
+                {
+                    <div class="field span-4">
+                        <span>@label</span>
+                        @if (!string.IsNullOrEmpty(V(key))) { <img src="@V(key)" alt="" style="height:90px;object-fit:cover;border-radius:10px" />
+                            <label class="check small"><input type="checkbox" name="remove_@key" value="true" /> Kaldır</label> }
+                        <input type="file" name="@key" accept="image/*" />
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+<div class="form-actions" style="margin-top:16px"><button class="btn btn--primary"><i class="fas fa-save"></i>Ayarları kaydet</button></div>
+</form>

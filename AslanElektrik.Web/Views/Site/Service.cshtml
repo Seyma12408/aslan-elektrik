@@ -1,0 +1,51 @@
+@model SiteService
+@{
+    var S = Html.Settings();
+    ViewData["Title"] = Model.Title;
+    ViewData["Description"] = Model.Summary;
+    var services = (List<SiteService>)ViewBag.Services;
+}
+<partial name="_PageHeader" model='(Model.Title, (string?)"Hizmetler", (string?)"/hizmetler")' />
+<section class="ae-detail">
+    <div class="container">
+        <div class="row g-5">
+            <div class="col-lg-8">
+                <article class="ae-prose">
+                    @if (Model.ImagePath is not null)
+                    {
+                        <img class="ae-detail__img" src="@Model.ImagePath" alt="@Model.Title">
+                    }
+                    else
+                    {
+                        <div class="ae-detail__banner"><span class="@Model.Icon"></span><canvas class="ae-mini-canvas" aria-hidden="true"></canvas></div>
+                    }
+                    <h2>@Model.Title</h2>
+                    <p class="ae-lead">@Model.Summary</p>
+                    @Html.Raw(Tr.Paragraphs(Model.Body != Model.Summary ? Model.Body : null))
+                    <div class="ae-detail__cta">
+                        <a class="thm-btn" href="@Tr.TelHref(S.Get("phone"))"><i class="fas fa-phone-alt"></i> Hemen Ara</a>
+                        <a class="thm-btn ae-btn-dark" href="/iletisim?hizmet=@Uri.EscapeDataString(Model.Title)">Teklif İste<span class="icon-arrow-right"></span></a>
+                    </div>
+                </article>
+            </div>
+            <div class="col-lg-4">
+                <aside class="ae-sidebar">
+                    <div class="ae-sidebar__box">
+                        <h3>Hizmetlerimiz</h3>
+                        <ul class="list-unstyled ae-side-list">
+                            @foreach (var sv in services)
+                            {
+                                <li class="@(sv.Id == Model.Id ? "active" : "")"><a href="/hizmetler/@sv.Slug"><span class="@sv.Icon"></span> @sv.Title <i class="icon-arrow-right"></i></a></li>
+                            }
+                        </ul>
+                    </div>
+                    <div class="ae-sidebar__call">
+                        <img src="/img/logo-256.png" alt="">
+                        <p>Acil durumda hemen arayın</p>
+                        <a href="@Tr.TelHref(S.Get("phone"))">@S.Get("phone")</a>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </div>
+</section>

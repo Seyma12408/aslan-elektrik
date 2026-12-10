@@ -1,0 +1,102 @@
+@model AslanElektrik.Web.Areas.Panel.Controllers.JobForm
+@{
+    var techs = (List<AppUser>)ViewData["Technicians"]!;
+    var customers = (List<Customer>)ViewData["Customers"]!;
+    var isNew = Model.Id == null;
+    var action = isNew ? "/panel/isler/yeni" : $"/panel/isler/{Model.Id}/duzenle";
+}
+<div class="page-head">
+    <div>
+        <div class="crumbs"><a href="/panel/isler">İş Emirleri</a> / @(isNew ? "Yeni" : "Düzenle")</div>
+        <h1>@(isNew ? "Yeni iş emri" : "İş emrini düzenle")</h1>
+        @if (isNew) { <p>Kaydettiğinizde standart güvenlik kontrol listesi otomatik eklenir.</p> }
+    </div>
+</div>
+<form method="post" action="@action" class="grid grid-main">
+    <input type="hidden" asp-for="RequestId" />
+    <input type="hidden" asp-for="QuoteId" />
+    <div class="stack">
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-clipboard-list"></i>İş bilgileri</h2></div>
+            <div class="card__body">
+                <div asp-validation-summary="ModelOnly"></div>
+                <div class="form-grid">
+                    <label class="field"><span>Başlık *</span><input asp-for="Title" placeholder="ör. Daire komple tesisat yenileme" autofocus="@isNew" /><span asp-validation-for="Title"></span></label>
+                    <label class="field span-4"><span>İş türü</span>
+                        <select asp-for="Type">@foreach (var t in Enum.GetValues<JobType>()) { <option value="@t">@Tr.Label(t)</option> }</select></label>
+                    <label class="field span-4"><span>Öncelik</span>
+                        <select asp-for="Priority"><option value="Normal">Normal</option><option value="Acil">Acil</option></select></label>
+                    @if (!isNew)
+                    {
+                        <label class="field span-4"><span>Durum</span>
+                            <select asp-for="Status">
+                                @foreach (var s in Enum.GetValues<JobStatus>().Where(s => s != JobStatus.Tamamlandi || Model.Status == JobStatus.Tamamlandi))
+                                { <option value="@s">@Tr.Label(s)</option> }
+                            </select>
+                            <small>Tamamlamak için iş sayfasındaki düğmeyi kullanın (güvenlik kontrolü).</small>
+                        </label>
+                    }
+                    <label class="field"><span>Açıklama / yapılacaklar</span><textarea asp-for="Description" rows="5" placeholder="Müşterinin talebi, yapılacak işler, notlar…"></textarea></label>
+                </div>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-address-card"></i>Müşteri ve adres</h2></div>
+            <div class="card__body">
+                <div class="form-grid">
+                    <label class="field"><span>Kayıtlı müşteri</span>
+                        <select asp-for="CustomerId" id="jobCustomer">
+                            <option value="">— Yeni müşteri / müşterisiz —</option>
+                            @foreach (var c in customers) { <option value="@c.Id" data-address="@c.Address" data-phone="@c.Phone">@c.Name@(c.Phone is null ? "" : " · " + c.Phone)</option> }
+                        </select>
+                    </label>
+                    <div class="span-12" id="newCustomer" hidden="@(Model.CustomerId != null)">
+                        <div class="form-grid">
+                            <label class="field span-6"><span>Yeni müşteri adı</span><input asp-for="NewCustomerName" placeholder="Boş bırakılırsa müşterisiz kaydedilir" /></label>
+                            <label class="field span-6"><span>Telefon</span><input asp-for="NewCustomerPhone" type="tel" /></label>
+                        </div>
+                    </div>
+                    <label class="field span-8"><span>İş adresi</span><input asp-for="Address" id="jobAddress" placeholder="Mahalle, sokak, no, ilçe" /></label>
+                    <label class="field span-4"><span>İrtibat telefonu</span><input asp-for="ContactPhone" id="jobPhone" type="tel" /></label>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="stack">
+        <div class="card">
+            <div class="card__head"><h2><i class="far fa-calendar-alt"></i>Planlama</h2></div>
+            <div class="card__body">
+                <div class="form-grid">
+                    <label class="field"><span>Teknisyen</span>
+                        <select asp-for="TechnicianId">
+                            <option value="">— Atanmadı —</option>
+                            @foreach (var u in techs) { <option value="@u.Id">@u.DisplayName@(u.IsTechnician ? "" : " (ofis)")</option> }
+                        </select></label>
+                    <label class="field span-8"><span>Başlangıç</span><input asp-for="ScheduledStart" type="datetime-local" step="900" /></label>
+                    <label class="field span-4"><span>Süre (dk)</span><input asp-for="DurationMinutes" type="number" min="15" max="1440" step="15" /></label>
+                    <label class="field"><span>Saatlik işçilik ücreti (₺, KDV hariç)</span><input asp-for="LaborRate" type="number" min="0" step="0.01" value="@Tr.Input(Model.LaborRate)" /></label>
+                </div>
+            </div>
+        </div>
+        <div class="form-actions">
+            <a class="btn" href="@(isNew ? "/panel/isler" : $"/panel/isler/{Model.Id}")">Vazgeç</a>
+            <button class="btn btn--primary" type="submit"><i class="fas fa-save"></i>@(isNew ? "İş emrini oluştur" : "Kaydet")</button>
+        </div>
+    </div>
+</form>
+@section Scripts {
+<script>
+(function () {
+    const sel = document.getElementById("jobCustomer"), box = document.getElementById("newCustomer");
+    const addr = document.getElementById("jobAddress"), phone = document.getElementById("jobPhone");
+    sel.addEventListener("change", () => {
+        const o = sel.selectedOptions[0];
+        box.hidden = !!sel.value;
+        if (sel.value) {
+            if (!addr.value && o.dataset.address) addr.value = o.dataset.address;
+            if (!phone.value && o.dataset.phone) phone.value = o.dataset.phone;
+        }
+    });
+})();
+</script>
+}

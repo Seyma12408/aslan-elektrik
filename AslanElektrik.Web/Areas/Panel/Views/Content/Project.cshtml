@@ -1,0 +1,24 @@
+@model SiteProject
+@{ var isNew = Model.Id == 0; }
+<partial name="_Tabs" />
+<form method="post" action="/panel/site/proje/@(isNew ? "" : Model.Id.ToString())" enctype="multipart/form-data" class="card" style="max-width:820px">
+    <div class="card__head"><h2><i class="far fa-image"></i>@(isNew ? "Yeni proje" : Model.Title)</h2></div>
+    <div class="card__body">
+        <div asp-validation-summary="All"></div>
+        <div class="form-grid">
+            <label class="field span-8"><span>Başlık *</span><input asp-for="Title" required /></label>
+            <label class="field span-4"><span>Kategori</span><select asp-for="Category"><option value="Konut">Konut</option><option value="Isyeri">İş yeri</option><option value="Sanayi">Sanayi</option></select></label>
+            <label class="field span-6"><span>Konum</span><input asp-for="Location" placeholder="Ceyhan" /></label>
+            <label class="field span-3"><span>Tarih</span><input asp-for="DoneAt" type="date" /></label>
+            <label class="field span-3"><span>Sıra</span><input asp-for="Sort" type="number" /></label>
+            <label class="field"><span>Açıklama</span><textarea asp-for="Summary" rows="4"></textarea></label>
+            <label class="field span-8"><span>Fotoğraf</span><input type="file" name="image" accept="image/*" /></label>
+            <label class="check span-4"><input asp-for="IsActive" /> Sitede yayında</label>
+            @if (Model.ImagePath != null) { <img src="@Model.ImagePath" alt="" style="max-height:160px;border-radius:10px" /> }
+        </div>
+        <div class="form-actions" style="margin-top:14px">
+            @if (!isNew) { <button class="btn btn--danger" formaction="/panel/site/proje/@Model.Id/sil" formnovalidate data-confirm="Proje silinsin mi?" style="margin-right:auto"><i class="fas fa-trash"></i>Sil</button> }
+            <a class="btn" href="/panel/site/projeler">Vazgeç</a><button class="btn btn--primary"><i class="fas fa-save"></i>Kaydet</button>
+        </div>
+    </div>
+</form>

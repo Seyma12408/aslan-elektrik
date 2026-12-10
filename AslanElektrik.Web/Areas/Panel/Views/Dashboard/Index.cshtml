@@ -1,0 +1,142 @@
+@model AslanElektrik.Web.Areas.Panel.Controllers.DashboardVm
+@{
+    var change = Model.LastMonthRevenue == 0 ? (decimal?)null : Math.Round((Model.MonthRevenue - Model.LastMonthRevenue) / Model.LastMonthRevenue * 100m);
+    var hour = Tr.Now.Hour;
+    var greet = hour < 12 ? "Günaydın" : hour < 18 ? "İyi günler" : "İyi akşamlar";
+}
+<div class="page-head">
+    <div>
+        <h1>@greet 👋</h1>
+        <p>@Tr.LongDate(DateTime.UtcNow) · bugün @Model.TodayJobs.Count iş planlı</p>
+    </div>
+    <div class="page-head__actions">
+        <a class="btn" href="/panel/takvim"><i class="far fa-calendar-alt"></i>Takvimi aç</a>
+        <a class="btn btn--primary" href="/panel/isler/yeni"><i class="fas fa-plus"></i>Yeni iş emri</a>
+    </div>
+</div>
+
+<div class="grid grid-4">
+    <div class="card kpi">
+        <div class="kpi__label"><span class="kpi__icon kpi__icon--blue"><i class="fas fa-clipboard-check"></i></span>Bugünkü işler</div>
+        <div class="kpi__value">@Model.TodayDone / @Model.TodayJobs.Count</div>
+        <div class="kpi__sub">tamamlandı · @Model.Unassigned atanmamış iş</div>
+        <a class="kpi__link" href="/panel/takvim" aria-label="Takvim"></a>
+    </div>
+    <div class="card kpi">
+        <div class="kpi__label"><span class="kpi__icon kpi__icon--green"><i class="fas fa-lira-sign"></i></span>Bu ay ciro (KDV hariç)</div>
+        <div class="kpi__value">@Tr.Money0(Model.MonthRevenue)</div>
+        <div class="kpi__sub">
+            @if (change is null) { <span>geçen ay: @Tr.Money0(Model.LastMonthRevenue)</span> }
+            else { <span class="@(change >= 0 ? "ok" : "bad")">@(change >= 0 ? "▲" : "▼") %@Math.Abs(change.Value)</span> <span>geçen aya göre</span> }
+        </div>
+        <a class="kpi__link" href="/panel/raporlar" aria-label="Raporlar"></a>
+    </div>
+    <div class="card kpi">
+        <div class="kpi__label"><span class="kpi__icon"><i class="fas fa-file-invoice"></i></span>Bekleyen teklifler</div>
+        <div class="kpi__value">@Model.PendingQuotes</div>
+        <div class="kpi__sub">toplam @Tr.Money0(Model.PendingQuotesTotal) (KDV dahil)</div>
+        <a class="kpi__link" href="/panel/teklifler?durum=Gonderildi" aria-label="Teklifler"></a>
+    </div>
+    <div class="card kpi">
+        <div class="kpi__label"><span class="kpi__icon kpi__icon--red"><i class="fas fa-bolt"></i></span>Açık acil iş</div>
+        <div class="kpi__value @(Model.OpenUrgent > 0 ? "bad" : "")">@Model.OpenUrgent</div>
+        <div class="kpi__sub">tahsil edilecek: @Tr.Money0(Model.Receivable)</div>
+        <a class="kpi__link" href="/panel/isler?oncelik=Acil" aria-label="Acil işler"></a>
+    </div>
+</div>
+
+<div class="grid grid-main" style="margin-top:18px">
+    <div class="stack">
+        <div class="card">
+            <div class="card__head"><h2><i class="far fa-clock"></i>Bugünün planı</h2><a class="small" href="/panel/takvim">Takvim →</a></div>
+            <div class="card__body--flush">
+                @if (Model.TodayJobs.Count == 0)
+                {
+                    <div class="empty"><i class="far fa-calendar-check"></i><strong>Bugün planlı iş yok</strong>Takvimden atanmamış işleri sürükleyerek planlayabilirsiniz.</div>
+                }
+                else
+                {
+                    <ul class="list">@foreach (var j in Model.TodayJobs) { <partial name="_JobRow" model="j" /> }</ul>
+                }
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-chart-bar"></i>Aylık ciro</h2><span class="muted">Son 6 ay · tamamlanan işler, KDV hariç</span></div>
+            <div class="card__body"><partial name="_ColumnChart" model="Model.Revenue" /></div>
+        </div>
+    </div>
+
+    <div class="stack">
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-hard-hat"></i>Ekip durumu</h2><a class="small" href="/panel/harita">Harita →</a></div>
+            <div class="card__body--flush">
+                @if (Model.Team.Count == 0)
+                {
+                    <div class="empty"><i class="fas fa-user-plus"></i><strong>Teknisyen yok</strong><a href="/panel/ekip">Ekibe teknisyen ekleyin</a></div>
+                }
+                <ul class="list">
+                    @foreach (var t in Model.Team)
+                    {
+                        <li>
+                            <span class="avatar" style="--c:@t.User.Color">@t.User.Initials</span>
+                            <div class="list__main">
+                                <span class="list__title">@t.User.DisplayName</span>
+                                <div class="list__sub">
+                                    @if (t.Active != null) { <a href="/panel/isler/@t.Active.Id">@t.Active.Title</a> }
+                                    else if (t.Next != null) { <span>Sıradaki: @Tr.Time(t.Next.ScheduledStart) · @t.Next.Title</span> }
+                                    else { <span>Bugün @t.TodayDone/@t.TodayCount iş</span> }
+                                </div>
+                            </div>
+                            @if (t.Active != null) { <span class="chip chip--@Tr.Css(t.Active.Status)">@Tr.Label(t.Active.Status)</span> }
+                            else { <span class="chip chip--green">Müsait</span> }
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-bell"></i>Hatırlatmalar</h2></div>
+            <div class="card__body--flush">
+                @if (Model.Alerts.Count == 0)
+                {
+                    <div class="empty"><i class="fas fa-check-circle"></i><strong>Her şey yolunda</strong>Kritik stok, belge ya da bakım uyarısı yok.</div>
+                }
+                @foreach (var a in Model.Alerts)
+                {
+                    <div class="alert-row alert-row--@a.Kind">
+                        <span class="alert-row__icon"><i class="@a.Icon"></i></span>
+                        <div>
+                            @if (a.Href != null) { <a href="@a.Href">@a.Text</a> } else { <strong>@a.Text</strong> }
+                            @if (a.Sub != null) { <div class="small muted">@a.Sub</div> }
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-inbox"></i>Yeni talepler</h2><a class="small" href="/panel/talepler">Tümü →</a></div>
+            <div class="card__body--flush">
+                @if (Model.Requests.Count == 0)
+                {
+                    <div class="empty"><i class="far fa-envelope-open"></i>Yeni talep yok.</div>
+                }
+                <ul class="list">
+                    @foreach (var r in Model.Requests)
+                    {
+                        <li>
+                            <div class="list__main">
+                                <a class="list__title" href="/panel/talepler/@r.Id">@r.Name</a>
+                                <div class="list__sub">@(r.ServiceName ?? "Genel talep") · @Tr.Ago(r.CreatedAt)</div>
+                            </div>
+                            @if (r.IsUrgent) { <span class="chip chip--urgent">ACİL</span> }
+                            <a class="btn btn--sm btn--icon" href="@Tr.TelHref(r.Phone)" title="Ara"><i class="fas fa-phone"></i></a>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>

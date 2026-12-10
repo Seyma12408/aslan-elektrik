@@ -1,0 +1,4 @@
+@model Quote
+@{ Layout = "_PrintLayout"; }
+@section Actions { <a class="btn" href="/panel/teklifler/@Model.Id"><i class="fas fa-arrow-left"></i>Teklife dön</a> }
+<partial name="_QuoteDoc" model="Model" />

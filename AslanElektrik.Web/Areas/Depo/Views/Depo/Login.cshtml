@@ -1,0 +1,31 @@
+@{ Layout = null; var error = ViewData["Error"] as string; }
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#0b1526" />
+    <link rel="manifest" href="/depo/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/img/apple-touch-icon.png" />
+    <title>Giriş · Aslan Saha & Depo</title>
+    <link rel="stylesheet" href="/tema/css/font-awesome-all.css" />
+    <link rel="stylesheet" href="/css/panel.css" asp-append-version="true" />
+</head>
+<body>
+<div class="login">
+    <form class="login__card" method="post" action="/depo/giris">
+        <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+        <img class="login__logo" src="/img/logo-256.png" alt="Aslaneroğlu Elektrik" />
+        <h1>Saha & Depo</h1>
+        <p class="lead">İşleriniz, barkod ve stok</p>
+        @if (error != null) { <div class="flash flash--err"><i class="fas fa-exclamation-triangle"></i>@error</div> }
+        <div class="form-grid">
+            <label class="field"><span>Kullanıcı adı</span><input name="username" autocomplete="username" autocapitalize="none" required autofocus /></label>
+            <label class="field"><span>Şifre</span><input name="password" type="password" autocomplete="current-password" required /></label>
+            <button class="btn btn--primary" type="submit"><i class="fas fa-bolt"></i>Giriş yap</button>
+        </div>
+    </form>
+</div>
+</body>
+</html>

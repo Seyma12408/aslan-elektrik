@@ -1,0 +1,101 @@
+@model Job
+@{
+    Layout = "_PrintLayout";
+    var S = Html.Settings();
+    var phone = Model.ContactPhone ?? Model.Customer?.Phone;
+    var head = ("SERVİS RAPORU", Model.No, Tr.Date(Model.CompletedAt ?? Model.ScheduledStart ?? Model.CreatedAt));
+}
+@section Actions { <a class="btn" href="/panel/isler/@Model.Id"><i class="fas fa-arrow-left"></i>İşe dön</a> }
+<div class="doc">
+    <partial name="_DocHead" model="head" />
+    <div class="two">
+        <div>
+            <h3>Müşteri</h3>
+            <div><strong>@(Model.Customer?.Name ?? "—")</strong></div>
+            <div>@Model.Address</div>
+            <div>@phone</div>
+        </div>
+        <div>
+            <h3>İş</h3>
+            <div><strong>@Model.Title</strong></div>
+            <div>@Tr.Label(Model.Type) · @Tr.Label(Model.Status)</div>
+            <div>Teknisyen: @(Model.Technician?.DisplayName ?? "—")</div>
+            @if (Model.StartedAt != null) { <div>Başlangıç: @Tr.DateTimeText(Model.StartedAt)</div> }
+            @if (Model.CompletedAt != null) { <div>Bitiş: @Tr.DateTimeText(Model.CompletedAt)</div> }
+        </div>
+    </div>
+    @if (!string.IsNullOrWhiteSpace(Model.Description))
+    {
+        <h3>Yapılan iş / açıklama</h3>
+        <div style="white-space:pre-line;font-size:13.5px">@Model.Description</div>
+    }
+
+    <h3>İş güvenliği kontrol listesi</h3>
+    <table>
+        <tbody>
+            @foreach (var c in Model.Checklist)
+            {
+                <tr><td style="width:28px">@(c.Done ? "☑" : "☐")</td><td>@c.Text @(c.IsSafety ? "(güvenlik)" : "")</td><td style="width:70px">@Tr.Time(c.DoneAt)</td></tr>
+            }
+        </tbody>
+    </table>
+
+    @if (Model.Measurements.Count > 0)
+    {
+        <h3>Ölçüm sonuçları</h3>
+        <table>
+            <thead><tr><th>Ölçüm</th><th>Nokta / devre</th><th>Değer</th><th>Sınır</th><th>Sonuç</th><th>Sonraki ölçüm</th></tr></thead>
+            <tbody>
+                @foreach (var m in Model.Measurements)
+                {
+                    <tr><td>@Tr.Label(m.Type)</td><td>@m.Point</td><td>@Tr.Num(m.Value) @MeasurementRules.Unit(m.Type)</td><td>@MeasurementRules.Limit(m.Type)</td>
+                        <td><strong>@(m.IsOk ? "UYGUN" : "UYGUN DEĞİL")</strong></td><td>@Tr.Date(m.NextDue)</td></tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    <h3>Malzeme ve işçilik</h3>
+    <table>
+        <thead><tr><th>Kalem</th><th style="text-align:right">Miktar</th><th style="text-align:right">Birim fiyat</th><th style="text-align:right">Tutar</th></tr></thead>
+        <tbody>
+            @foreach (var m in Model.Materials)
+            {
+                <tr><td>@m.Name</td><td style="text-align:right">@Tr.Num(m.Qty) @m.Unit</td><td style="text-align:right">@Tr.Money(m.UnitPrice)</td><td style="text-align:right">@Tr.Money(m.Qty * m.UnitPrice)</td></tr>
+            }
+            @if (Model.LaborHours > 0)
+            {
+                <tr><td>İşçilik</td><td style="text-align:right">@Tr.Num(Model.LaborHours) saat</td><td style="text-align:right">@Tr.Money(Model.LaborRate)</td><td style="text-align:right">@Tr.Money(Model.LaborTotal)</td></tr>
+            }
+        </tbody>
+    </table>
+    <div class="totals" style="margin-top:12px;font-size:13.5px">
+        <div><span>Ara toplam</span><span>@Tr.Money(Model.SubTotal)</span></div>
+        <div><span>KDV %@Tr.Num(Model.VatRate)</span><span>@Tr.Money(Model.VatAmount)</span></div>
+        <div class="grand"><span>Genel toplam</span><span>@Tr.Money(Model.GrandTotal)</span></div>
+        @if (Model.PaidAmount > 0)
+        {
+            <div><span>Ödenen</span><span>@Tr.Money(Model.PaidAmount)</span></div>
+            <div><span>Kalan</span><span>@Tr.Money(Model.GrandTotal - Model.PaidAmount)</span></div>
+        }
+    </div>
+
+    @if (Model.Photos.Count > 0)
+    {
+        <h3>Fotoğraflar</h3>
+        <div class="photos" style="grid-template-columns:repeat(4,1fr)">
+            @foreach (var p in Model.Photos.Take(8))
+            {
+                <div class="photo"><img src="@p.Path" alt="" /><span class="photo__tag">@Tr.Label(p.Kind)</span></div>
+            }
+        </div>
+    }
+
+    <div class="doc__sign">
+        <div>Teknisyen<br /><strong>@Model.Technician?.DisplayName</strong></div>
+        <div>Müşteri — işi teslim aldım<br />
+            @if (Model.SignatureDataUrl != null) { <img src="@Model.SignatureDataUrl" alt="İmza" style="max-height:80px" /><br /><strong>@Model.SignedBy</strong> }
+        </div>
+    </div>
+    <div class="doc__foot">@S.Get("site_name") · @S.Get("phone") · aslanerogluelektrik.com</div>
+</div>

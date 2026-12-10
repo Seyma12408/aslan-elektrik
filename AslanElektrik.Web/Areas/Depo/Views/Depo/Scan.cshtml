@@ -1,0 +1,68 @@
+@{
+    var locs = (List<StockLocation>)ViewData["Locations"]!;
+    var loc = (int)ViewData["LocationId"]!;
+    var job = ViewData["Job"] as Job;
+    var recent = (List<StockMovement>)ViewData["Recent"]!;
+    if (job != null) { ViewData["Back"] = $"/depo/is/{job.Id}"; ViewData["Title"] = "İşe malzeme ekle"; }
+}
+<div id="scanApp" data-location="@loc" data-job="@job?.Id">
+    @if (job != null)
+    {
+        <div class="job-banner"><i class="fas fa-clipboard-list"></i> <strong>@job.No · @job.Title</strong><br />Okuttuğunuz ürünler seçili konumdan düşülüp bu işe malzeme olarak eklenir.</div>
+    }
+    <form method="get" class="scan-loc">
+        @if (job != null) { <input type="hidden" name="is" value="@job.Id" /> }
+        <select name="konum" data-autosubmit aria-label="Stok yeri">@foreach (var l in locs) { <option value="@l.Id" selected="@(l.Id == loc)">@(l.Kind == LocationKind.Arac ? "🚐" : "🏬") @l.Name</option> }</select>
+    </form>
+    @if (job == null)
+    {
+        <div class="scan-mode" role="tablist">
+            <button type="button" data-mode="cikis" class="is-active"><i class="fas fa-minus"></i> Çıkış</button>
+            <button type="button" data-mode="giris"><i class="fas fa-plus"></i> Giriş</button>
+            <button type="button" data-mode="sayim"><i class="fas fa-equals"></i> Sayım</button>
+        </div>
+    }
+    <div id="reader" hidden></div>
+    <button class="btn btn--dark scan-cam" type="button" id="camBtn"><i class="fas fa-camera"></i><span>Kamerayla okut</span></button>
+    <p class="flash flash--warn" id="camNote" hidden></p>
+    <form class="scan-manual" id="manualForm" autocomplete="off">
+        <input id="manualInput" inputmode="text" placeholder="Barkod yazın / okuyucu ile okutun" aria-label="Barkod" enterkeyhint="search" />
+        <button class="btn btn--primary" type="submit"><i class="fas fa-search"></i></button>
+    </form>
+    <div id="result"></div>
+    <div class="dp-section">
+        <h3>Son işlemlerim</h3>
+        <div class="card"><ul class="list recent" id="recent">
+            @if (recent.Count == 0) { <li class="empty" style="justify-content:center">Henüz işlem yok.</li> }
+            @foreach (var m in recent)
+            {
+                <li class="@(m.Type == MovementType.Sayim ? "cnt" : m.Qty < 0 ? "out" : "in")">
+                    <b>@(m.Type == MovementType.Sayim ? "=" : m.Qty > 0 ? "+" : "")@Tr.Num(m.Qty)</b>
+                    <div class="list__main"><span class="list__title">@m.Product?.Name</span><div class="list__sub">@m.Location?.Name · @Tr.Ago(m.CreatedAt)</div></div>
+                </li>
+            }
+        </ul></div>
+    </div>
+</div>
+<template id="tplProduct">
+    <div class="pcard">
+        <h2 data-f="name"></h2>
+        <div class="pcard__meta" data-f="meta"></div>
+        <div class="pcard__stock">
+            <div><small>BU KONUMDA</small><strong data-f="here"></strong></div>
+            <div><small>TOPLAM</small><strong data-f="total"></strong></div>
+        </div>
+        <div class="qty">
+            <button type="button" data-step="-1" aria-label="Azalt">−</button>
+            <input data-f="qty" inputmode="decimal" value="1" aria-label="Miktar" />
+            <button type="button" data-step="1" aria-label="Arttır">+</button>
+        </div>
+        <input class="input" data-f="note" placeholder="Not (isteğe bağlı)" style="margin-bottom:10px" />
+        <button class="btn btn--go" type="button" data-go></button>
+        <button class="btn" type="button" data-next style="width:100%;margin-top:8px">Sonraki ürün</button>
+    </div>
+</template>
+@section Scripts {
+<script src="/lib/html5-qrcode/html5-qrcode.min.js"></script>
+<script src="/js/depo-scan.js" asp-append-version="true"></script>
+}

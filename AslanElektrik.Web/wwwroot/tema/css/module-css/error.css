@@ -1,0 +1,54 @@
+/***
+=============================================
+Error Page
+=============================================
+***/
+.error-page {
+    position: relative;
+    display: block;
+    background: var(--fixpro-white);
+    padding: 120px 0px 120px;
+    z-index: 1;
+}
+
+.error-page__inner {
+    position: relative;
+    display: block;
+}
+
+.error-page__img {
+    position: relative;
+    display: block;
+    mix-blend-mode: luminosity;
+}
+
+.error-page__img img {
+    width: auto;
+}
+
+.error-page__content {
+    position: relative;
+    display: block;
+    margin-top: 20px;
+}
+
+.error-page__content h2 {
+    color: var(--fixpro-base);
+    font-size: 40px;
+    line-height: 1.5em;
+    font-weight: 700;
+    text-transform: none;
+    margin-bottom: 14px;
+}
+
+.error-page__content p {
+    color: var(--fixpro-black);
+    margin: 0;
+}
+
+.error-page__content .btn-box {
+    position: relative;
+    display: block;
+    line-height: 0px;
+    margin-top: 21px;
+}

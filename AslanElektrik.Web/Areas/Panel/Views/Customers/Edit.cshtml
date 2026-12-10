@@ -1,0 +1,26 @@
+@model Customer
+@{ var isNew = Model.Id == 0; }
+<div class="page-head"><div>
+    <div class="crumbs"><a href="/panel/musteriler">Müşteriler</a> / @(isNew ? "Yeni" : Model.Name)</div>
+    <h1>@(isNew ? "Yeni müşteri" : "Müşteriyi düzenle")</h1></div></div>
+<form method="post" action="@(isNew ? "/panel/musteriler/yeni" : $"/panel/musteriler/{Model.Id}/duzenle")" class="card" style="max-width:900px">
+    <div class="card__body">
+        <div asp-validation-summary="All"></div>
+        <div class="form-grid">
+            <label class="field span-8"><span>Ad soyad / firma adı *</span><input asp-for="Name" required autofocus="@isNew" /></label>
+            <label class="field span-4"><span>Tür</span><select asp-for="Type"><option value="Bireysel">Bireysel</option><option value="Kurumsal">Kurumsal</option></select></label>
+            <label class="field span-6"><span>Telefon</span><input asp-for="Phone" type="tel" /></label>
+            <label class="field span-6"><span>E-posta</span><input asp-for="Email" type="email" /></label>
+            <label class="field span-8"><span>Adres</span><input asp-for="Address" /></label>
+            <label class="field span-4"><span>İlçe / bölge</span><input asp-for="District" placeholder="Ceyhan" /></label>
+            <label class="field span-4"><span>Vergi no / TCKN</span><input asp-for="TaxNumber" /></label>
+            <label class="field span-4"><span>Vergi dairesi</span><input asp-for="TaxOffice" /></label>
+            <label class="field span-4"><span>Bakım sözleşmesi yenileme</span><input asp-for="ContractRenewal" type="date" /></label>
+            <label class="field"><span>Notlar</span><textarea asp-for="Notes" rows="4"></textarea></label>
+        </div>
+        <div class="form-actions" style="margin-top:14px">
+            <a class="btn" href="@(isNew ? "/panel/musteriler" : $"/panel/musteriler/{Model.Id}")">Vazgeç</a>
+            <button class="btn btn--primary"><i class="fas fa-save"></i>Kaydet</button>
+        </div>
+    </div>
+</form>

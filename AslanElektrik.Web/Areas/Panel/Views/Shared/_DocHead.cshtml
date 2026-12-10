@@ -1,0 +1,19 @@
+@model (string Title, string No, string Date)
+@{ var S = Html.Settings(); }
+<div class="doc__head">
+    <div class="doc__brand">
+        <img src="/img/logo-256.png" alt="" />
+        <div>
+            <strong>ASLANEROĞLU ELEKTRİK</strong>
+            <small>@S.Get("owner_name")</small>
+            <small>@S.Get("address")</small>
+            <small>Tel: @S.Get("phone")@(string.IsNullOrEmpty(S.Get("email")) ? "" : " · " + S.Get("email"))</small>
+            @if (!string.IsNullOrEmpty(S.Get("tax_info"))) { <small>@S.Get("tax_info")</small> }
+        </div>
+    </div>
+    <div class="doc__meta">
+        <h2>@Model.Title</h2>
+        <div>No: <strong>@Model.No</strong></div>
+        <div>Tarih: @Model.Date</div>
+    </div>
+</div>

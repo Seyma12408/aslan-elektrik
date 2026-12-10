@@ -1,0 +1,31 @@
+@model Product
+@{ var isNew = Model.Id == 0; var locs = (List<StockLocation>)ViewData["Locations"]!; }
+<div class="page-head"><div><div class="crumbs"><a href="/panel/stok">Stok</a> / @(isNew ? "Yeni ürün" : Model.Name)</div><h1>@(isNew ? "Yeni ürün" : "Ürünü düzenle")</h1></div></div>
+<form method="post" action="@(isNew ? "/panel/stok/urun/yeni" : $"/panel/stok/urun/{Model.Id}/duzenle")" class="card" style="max-width:900px">
+    <div class="card__body">
+        <div asp-validation-summary="All"></div>
+        <div class="form-grid">
+            <label class="field span-8"><span>Ürün adı *</span><input asp-for="Name" required autofocus="@isNew" placeholder="ör. NYA 2,5 mm² kablo" /></label>
+            <label class="field span-4"><span>Barkod</span><input asp-for="Barcode" class="mono" placeholder="Okutun veya yazın" /></label>
+            <label class="field span-4"><span>Marka</span><input asp-for="Brand" /></label>
+            <label class="field span-4"><span>Kategori</span><input asp-for="Category" list="catList" placeholder="Kablo, sigorta, priz…" /></label>
+            <label class="field span-2"><span>Birim</span><input asp-for="Unit" list="unitList" /></label>
+            <label class="field span-2"><span>Raf</span><input asp-for="Shelf" /></label>
+            <label class="field span-4"><span>Alış fiyatı ₺ (KDV hariç)</span><input asp-for="BuyPrice" type="number" step="0.01" min="0" value="@Tr.Input(Model.BuyPrice)" /></label>
+            <label class="field span-4"><span>Satış fiyatı ₺ (KDV hariç)</span><input asp-for="SellPrice" type="number" step="0.01" min="0" value="@Tr.Input(Model.SellPrice)" /></label>
+            <label class="field span-4"><span>Kritik seviye (toplam)</span><input asp-for="MinStock" type="number" step="0.01" min="0" value="@Tr.Input(Model.MinStock)" /></label>
+            <label class="field"><span>Not</span><textarea asp-for="Note" rows="2"></textarea></label>
+            @if (isNew)
+            {
+                <label class="field span-6"><span>Açılış stoğu</span><input name="initialQty" type="number" step="0.01" min="0" placeholder="0" /></label>
+                <label class="field span-6"><span>Açılış stoğu yeri</span><select name="initialLocation">@foreach (var l in locs) { <option value="@l.Id">@l.Name</option> }</select></label>
+            }
+        </div>
+        <datalist id="unitList"><option value="adet"></option><option value="m"></option><option value="paket"></option><option value="kutu"></option><option value="top"></option><option value="kg"></option><option value="takım"></option></datalist>
+        <datalist id="catList"><option value="Kablo"></option><option value="Sigorta / şalter"></option><option value="Priz / anahtar"></option><option value="Aydınlatma"></option><option value="Pano"></option><option value="Boru / kanal"></option><option value="Topraklama"></option><option value="Zayıf akım"></option><option value="Sarf"></option></datalist>
+        <div class="form-actions" style="margin-top:14px">
+            <a class="btn" href="@(isNew ? "/panel/stok" : $"/panel/stok/urun/{Model.Id}")">Vazgeç</a>
+            <button class="btn btn--primary"><i class="fas fa-save"></i>Kaydet</button>
+        </div>
+    </div>
+</form>

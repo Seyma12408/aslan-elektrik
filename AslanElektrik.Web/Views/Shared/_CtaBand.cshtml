@@ -1,0 +1,14 @@
+@{ var S = Html.Settings(); }
+<section class="ae-cta">
+    <canvas class="ae-cta__canvas" aria-hidden="true"></canvas>
+    <div class="container ae-cta__inner">
+        <div>
+            <h2>Elektrik işiniz mi var? <span>Hemen arayın.</span></h2>
+            <p>@S.Get("service_area") içinde ücretsiz keşif yapıp size net fiyat verelim.</p>
+        </div>
+        <div class="ae-cta__btns">
+            <a class="thm-btn" href="@Tr.TelHref(S.Get("phone"))"><i class="fas fa-phone-alt"></i> @S.Get("phone")</a>
+            <a class="thm-btn ae-btn-ghost" href="https://wa.me/@S.Get("whatsapp")" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> WhatsApp</a>
+        </div>
+    </div>
+</section>

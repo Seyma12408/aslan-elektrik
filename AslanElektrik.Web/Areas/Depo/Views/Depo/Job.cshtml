@@ -1,0 +1,128 @@
+@model Job
+@{
+    ViewData["Back"] = "/depo/isler";
+    var phone = Model.ContactPhone ?? Model.Customer?.Phone;
+    var safetyLeft = Model.Checklist.Count(c => c.IsSafety && !c.Done);
+    var closed = Model.Status is JobStatus.Tamamlandi or JobStatus.Iptal;
+}
+<div class="card" style="margin-bottom:14px">
+    <div class="card__body">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+            <span class="chip chip--@Tr.Css(Model.Status)">@Tr.Label(Model.Status)</span>
+            @if (Model.Priority == JobPriority.Acil) { <span class="chip chip--urgent">ACİL</span> }
+            <span class="chip chip--gray chip--plain">@Model.No</span>
+        </div>
+        <h2 style="font-size:19px">@Model.Title</h2>
+        <p class="muted small" style="margin:4px 0 0">@Tr.Label(Model.Type)@(Model.ScheduledStart is null ? "" : " · " + Tr.DateTimeText(Model.ScheduledStart))</p>
+        @if (Model.Customer != null || Model.Address != null)
+        {
+            <p style="margin:10px 0 0"><strong>@Model.Customer?.Name</strong><br />@Model.Address</p>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.Description)) { <div style="white-space:pre-line;background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:10px" class="small">@Model.Description</div> }
+    </div>
+</div>
+<div class="dp-actions">
+    @if (phone != null) { <a class="btn" href="@Tr.TelHref(phone)"><i class="fas fa-phone"></i>Ara</a> } else { <span></span> }
+    @if (Model.Address != null) { <a class="btn btn--blue" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=@Uri.EscapeDataString(Model.Address)"><i class="fas fa-route"></i>Yol tarifi</a> }
+</div>
+
+@if (!closed)
+{
+    <div class="dp-big">
+        @foreach (var (s, icon) in new[] { (JobStatus.Yolda, "fa-truck"), (JobStatus.Sahada, "fa-hard-hat"), (JobStatus.Tamamlandi, "fa-check") })
+        {
+            <form method="post" action="/depo/is/@Model.Id/durum" data-confirm="@(s == JobStatus.Tamamlandi ? "İş tamamlandı olarak kapatılsın mı?" : null)">
+                <input type="hidden" name="status" value="@s" />
+                <button class="@(Model.Status == s ? "is-current" : "")" disabled="@(s == JobStatus.Tamamlandi && safetyLeft > 0)"><i class="fas @icon"></i>@Tr.Label(s)</button>
+            </form>
+        }
+    </div>
+    @if (safetyLeft > 0) { <div class="flash flash--warn"><i class="fas fa-exclamation-triangle"></i>@safetyLeft güvenlik adımı işaretlenmeden iş kapatılamaz.</div> }
+}
+
+<div class="dp-section" id="kontrol">
+    <h3>Kontrol listesi</h3>
+    <div class="card"><ul class="checklist">
+        @foreach (var c in Model.Checklist)
+        {
+            <li class="@(c.Done ? "is-done" : "")">
+                <form method="post" action="/depo/is/@Model.Id/kontrol/@c.Id" class="inline-form">
+                    <input type="hidden" name="done" value="@(c.Done ? "false" : "true")" />
+                    <button class="checklist__box" style="width:28px;height:28px" aria-label="İşaretle">@if (c.Done) { <i class="fas fa-check"></i> }</button>
+                </form>
+                <span class="checklist__text">@c.Text</span>
+                @if (c.IsSafety) { <span class="safety-tag">Güvenlik</span> }
+            </li>
+        }
+    </ul></div>
+</div>
+
+<div class="dp-section" id="malzeme">
+    <h3>Malzeme</h3>
+    <div class="card">
+        <ul class="list">
+            @foreach (var m in Model.Materials)
+            {
+                <li><div class="list__main"><span class="list__title">@m.Name</span><div class="list__sub">@Tr.Num(m.Qty) @m.Unit</div></div>
+                    <form method="post" action="/depo/is/@Model.Id/malzeme/@m.Id/sil" class="inline-form" data-confirm="Malzeme kaldırılsın mı? Stoğa iade edilir."><button class="btn btn--sm btn--ghost btn--icon" aria-label="Kaldır"><i class="fas fa-undo"></i></button></form></li>
+            }
+            @if (Model.Materials.Count == 0) { <li class="muted small" style="justify-content:center">Henüz malzeme yok.</li> }
+        </ul>
+        <div style="padding:12px 14px"><a class="btn btn--primary" style="width:100%;height:46px" href="/depo/tara?is=@Model.Id"><i class="fas fa-barcode"></i>Barkodla malzeme ekle</a></div>
+    </div>
+</div>
+
+<div class="dp-section" id="foto">
+    <h3>Fotoğraflar</h3>
+    <div class="card"><div class="card__body">
+        @if (Model.Photos.Count > 0)
+        {
+            <div class="photos" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px">
+                @foreach (var p in Model.Photos) { <a class="photo" href="@p.Path" target="_blank"><img src="@p.Path" alt="" loading="lazy" /><span class="photo__tag">@Tr.Label(p.Kind)</span></a> }
+            </div>
+        }
+        <form method="post" action="/depo/is/@Model.Id/foto" enctype="multipart/form-data" class="form-grid">
+            <div class="seg span-12" style="justify-self:start">
+                <label class="check" style="padding:6px 10px"><input type="radio" name="kind" value="Oncesi" checked /> Öncesi</label>
+                <label class="check" style="padding:6px 10px"><input type="radio" name="kind" value="Sonrasi" /> Sonrası</label>
+            </div>
+            <input class="input" type="file" name="files" accept="image/*" capture="environment" multiple required style="padding-top:8px" />
+            <button class="btn btn--dark"><i class="fas fa-camera"></i>Fotoğrafı yükle</button>
+        </form>
+    </div></div>
+</div>
+
+<div class="dp-section" id="olcum">
+    <h3>Ölçüm</h3>
+    <div class="card"><div class="card__body">
+        @foreach (var m in Model.Measurements)
+        {
+            <div class="small" style="margin-bottom:6px">@Tr.Label(m.Type) @m.Point: <strong class="@(m.IsOk ? "meas-ok" : "meas-bad")">@Tr.Num(m.Value) @MeasurementRules.Unit(m.Type) @(m.IsOk ? "✓" : "✗")</strong></div>
+        }
+        <form method="post" action="/depo/is/@Model.Id/olcum" class="form-grid">
+            <label class="field span-6"><span>Tür</span><select name="type">@foreach (var t in Enum.GetValues<MeasurementType>()) { <option value="@t">@Tr.Label(t) (@MeasurementRules.Limit(t))</option> }</select></label>
+            <label class="field span-6"><span>Değer</span><input name="value" inputmode="decimal" required /></label>
+            <label class="field"><span>Nokta / devre</span><input name="point" maxlength="200" /></label>
+            <button class="btn btn--dark">Ölçümü kaydet</button>
+        </form>
+    </div></div>
+</div>
+
+<div class="dp-section" id="imza">
+    <h3>Müşteri imzası</h3>
+    <div class="card"><div class="card__body">
+        @if (Model.SignatureDataUrl != null)
+        {
+            <img class="sig-img" src="@Model.SignatureDataUrl" alt="İmza" /><p class="small muted">@Model.SignedBy</p>
+        }
+        else
+        {
+            <form method="post" action="/depo/is/@Model.Id/imza" data-signature class="form-grid">
+                <input type="hidden" name="dataUrl" />
+                <canvas class="sig-pad" style="height:200px" aria-label="İmza alanı"></canvas>
+                <label class="field"><span>İmzalayan</span><input name="signedBy" value="@Model.Customer?.Name" maxlength="100" /></label>
+                <div class="dp-actions" style="margin:0"><button class="btn" type="button" data-sig-clear>Temizle</button><button class="btn btn--dark">İmzayı kaydet</button></div>
+            </form>
+        }
+    </div></div>
+</div>

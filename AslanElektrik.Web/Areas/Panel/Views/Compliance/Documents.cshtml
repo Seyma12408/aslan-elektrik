@@ -1,0 +1,47 @@
+@model List<StaffDocument>
+@{ var users = (List<AppUser>)ViewData["Users"]!; var today = Tr.Today; }
+<div class="page-head">
+    <div><h1>Personel belgeleri</h1><p>EKAT, İSG eğitimi, yüksekte çalışma, sağlık raporu… bitiş tarihi yaklaşınca uyarılırsınız</p></div>
+    <div class="page-head__actions"><button class="btn btn--primary" data-dialog="#docDlg"><i class="fas fa-plus"></i>Belge ekle</button></div>
+</div>
+<partial name="_Tabs" />
+<div class="card">
+    @if (Model.Count == 0) { <div class="empty"><i class="fas fa-id-badge"></i><strong>Belge yok</strong>Ekibin sertifika ve belgelerini ekleyin.</div> }
+    else
+    {
+        <div class="table-wrap"><table class="table">
+            <thead><tr><th>Personel</th><th>Belge</th><th>No</th><th>Veriliş</th><th>Bitiş</th><th>Durum</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var d in Model)
+                {
+                    var days = d.ExpiresAt is null ? (int?)null : d.ExpiresAt.Value.DayNumber - today.DayNumber;
+                    <tr>
+                        <td class="nowrap"><span class="avatar avatar--sm" style="--c:@d.User?.Color">@d.User?.Initials</span> @d.User?.DisplayName</td>
+                        <td>@d.Name @if (d.FilePath != null) { <a class="small" href="@d.FilePath" target="_blank"><i class="fas fa-paperclip"></i> dosya</a> }</td>
+                        <td class="small mono">@d.DocumentNo</td>
+                        <td class="small">@Tr.Date(d.IssuedAt)</td>
+                        <td class="small">@Tr.Date(d.ExpiresAt)</td>
+                        <td>@if (days is null) { <span class="chip chip--gray">Süresiz</span> }
+                            else if (days < 0) { <span class="chip chip--red">Süresi doldu</span> }
+                            else if (days <= 30) { <span class="chip chip--amber">@days gün kaldı</span> }
+                            else { <span class="chip chip--green">Geçerli</span> }</td>
+                        <td class="actions"><form method="post" action="/panel/uyum/belgeler/@d.Id/sil" class="inline-form" data-confirm="Belge silinsin mi?"><button class="btn btn--ghost btn--sm btn--icon" aria-label="Sil"><i class="fas fa-times"></i></button></form></td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+    }
+</div>
+<dialog class="modal" id="docDlg">
+    <div class="modal__head"><h3>Belge ekle</h3><button type="button" data-close aria-label="Kapat">×</button></div>
+    <form method="post" action="/panel/uyum/belgeler" enctype="multipart/form-data" class="modal__body form-grid">
+        <label class="field"><span>Personel</span><select name="userId" required>@foreach (var u in users) { <option value="@u.Id">@u.DisplayName</option> }</select></label>
+        <label class="field span-8"><span>Belge adı</span><input name="name" required maxlength="120" list="docNames" /></label>
+        <label class="field span-4"><span>Belge no</span><input name="documentNo" maxlength="80" /></label>
+        <label class="field span-6"><span>Veriliş</span><input name="issuedAt" type="date" /></label>
+        <label class="field span-6"><span>Bitiş</span><input name="expiresAt" type="date" /></label>
+        <label class="field"><span>Dosya (PDF / fotoğraf)</span><input name="file" type="file" accept="application/pdf,image/*" /></label>
+        <datalist id="docNames"><option value="EKAT belgesi"></option><option value="İSG eğitimi"></option><option value="Yüksekte çalışma eğitimi"></option><option value="Mesleki yeterlilik belgesi"></option><option value="Sağlık raporu"></option><option value="Ehliyet"></option></datalist>
+        <div class="form-actions"><button type="button" class="btn" data-close>Vazgeç</button><button class="btn btn--primary">Kaydet</button></div>
+    </form>
+</dialog>

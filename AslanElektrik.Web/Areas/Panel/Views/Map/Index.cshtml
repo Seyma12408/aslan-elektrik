@@ -1,0 +1,54 @@
+@model List<AppUser>
+@{ var active = (List<Job>)ViewData["Active"]!; }
+@section Head { <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" /> }
+<div class="page-head">
+    <div><h1>Saha Haritası</h1><p>Teknisyenlerin saha uygulamasından paylaştığı son konumlar · 60 sn'de bir yenilenir</p></div>
+</div>
+<div class="grid grid-main">
+    <div class="card"><div id="map" class="map"></div></div>
+    <div class="card">
+        <div class="card__head"><h2><i class="fas fa-hard-hat"></i>Ekip</h2></div>
+        <div class="card__body--flush">
+            <ul class="list">
+                @foreach (var t in Model)
+                {
+                    var j = active.FirstOrDefault(x => x.TechnicianId == t.Id);
+                    <li>
+                        <span class="avatar" style="--c:@t.Color">@t.Initials</span>
+                        <div class="list__main"><span class="list__title">@t.DisplayName</span>
+                            <div class="list__sub">@(j != null ? $"{Tr.Label(j.Status)}: {j.Title}" : "Aktif iş yok") · konum @(t.LastSeenAt is null ? "yok" : Tr.Ago(t.LastSeenAt.Value))</div></div>
+                    </li>
+                }
+            </ul>
+            <p class="small muted" style="padding:10px 18px">Konum, teknisyen saha uygulamasında işi “Yolda” / “Sahada” yaptığında ve uygulama açıkken paylaşılır (telefon izin verirse).</p>
+        </div>
+    </div>
+</div>
+@section Scripts {
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+(function () {
+    const map = L.map("map").setView([37.025, 35.81], 12); // Ceyhan
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+    const layer = L.layerGroup().addTo(map);
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    let first = true;
+    async function load() {
+        const res = await fetch("/panel/api/harita", { credentials: "same-origin" });
+        if (!res.ok) return;
+        const data = await res.json();
+        layer.clearLayers();
+        const pts = [];
+        data.forEach((t) => {
+            const icon = L.divIcon({ className: "", html: `<div class="map-pin" style="background:${/^#[0-9a-f]{6}$/i.test(t.color) ? t.color : "#2563eb"}">${esc(t.initials)}</div>`, iconSize: [34, 34], iconAnchor: [17, 17] });
+            let html = `<strong>${esc(t.name)}</strong><br><small>${esc(t.seen)}</small>`;
+            if (t.job) html += `<br><a href="/panel/isler/${+t.job.id}">${esc(t.job.title)}</a><br>${esc(t.job.status)} · ${esc(t.job.address)}`;
+            L.marker([t.lat, t.lng], { icon }).bindPopup(html).addTo(layer);
+            pts.push([t.lat, t.lng]);
+        });
+        if (first && pts.length) { map.fitBounds(pts, { padding: [40, 40], maxZoom: 14 }); first = false; }
+    }
+    load(); setInterval(load, 60000);
+})();
+</script>
+}

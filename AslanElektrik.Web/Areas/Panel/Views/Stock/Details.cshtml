@@ -1,0 +1,107 @@
+@model Product
+@{
+    var locs = (List<StockLocation>)ViewData["Locations"]!;
+    var moves = (List<StockMovement>)ViewData["Movements"]!;
+    var low = Model.MinStock > 0 && Model.TotalStock <= Model.MinStock;
+}
+<div class="page-head">
+    <div>
+        <div class="crumbs"><a href="/panel/stok">Stok</a> / @Model.Name</div>
+        <div class="job-head"><h1>@Model.Name</h1>@if (low) { <span class="chip chip--red">Kritik stok</span> }</div>
+        <p>@(Model.Barcode is null ? "Barkod yok" : "Barkod " + Model.Barcode) · @Model.Brand @Model.Category @(Model.Shelf is null ? "" : "· Raf " + Model.Shelf)</p>
+    </div>
+    <div class="page-head__actions">
+        <a class="btn btn--dark" href="/panel/stok/urun/@Model.Id/duzenle"><i class="fas fa-pen"></i>Düzenle</a>
+        <form method="post" action="/panel/stok/urun/@Model.Id/sil" class="inline-form" data-confirm="Ürün arşivlensin mi?"><button class="btn btn--danger"><i class="fas fa-archive"></i>Arşivle</button></form>
+    </div>
+</div>
+<partial name="_Tabs" />
+<div class="grid grid-4" style="margin-bottom:18px">
+    <div class="card kpi"><div class="kpi__label">Toplam stok</div><div class="kpi__value @(low ? "bad" : "")">@Tr.Num(Model.TotalStock) <small style="font-size:14px">@Model.Unit</small></div><div class="kpi__sub">kritik seviye @Tr.Num(Model.MinStock)</div></div>
+    <div class="card kpi"><div class="kpi__label">Alış</div><div class="kpi__value">@Tr.Money(Model.BuyPrice)</div></div>
+    <div class="card kpi"><div class="kpi__label">Satış</div><div class="kpi__value">@Tr.Money(Model.SellPrice)</div>
+        @if (Model.BuyPrice > 0 && Model.SellPrice > 0) { <div class="kpi__sub">marj %@Math.Round((Model.SellPrice.Value - Model.BuyPrice.Value) / Model.SellPrice.Value * 100)</div> }</div>
+    <div class="card kpi"><div class="kpi__label">Stok değeri</div><div class="kpi__value">@Tr.Money0(Model.TotalStock * (Model.BuyPrice ?? 0))</div></div>
+</div>
+<div class="grid grid-main">
+    <div class="stack">
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-warehouse"></i>Konumlara göre</h2><span class="muted small">Araç bazlı kritik seviye girerek eksilen malzemeyi sipariş listesine düşürün</span></div>
+            <div class="card__body--flush"><div class="table-wrap"><table class="table">
+                <thead><tr><th>Konum</th><th class="right">Miktar</th><th>Konum kritik seviyesi</th></tr></thead>
+                <tbody>
+                    @foreach (var l in locs)
+                    {
+                        var lv = Model.Levels.FirstOrDefault(x => x.LocationId == l.Id);
+                        <tr>
+                            <td>@l.Name <span class="small muted">@Tr.Label(l.Kind)@(l.Plate is null ? "" : " · " + l.Plate)</span></td>
+                            <td class="right strong @(lv?.Qty < 0 ? "bad" : "")">@Tr.Num(lv?.Qty ?? 0) @Model.Unit</td>
+                            <td><form method="post" action="/panel/stok/urun/@Model.Id/seviye" class="inline-form" style="display:flex;gap:6px">
+                                <input type="hidden" name="locationId" value="@l.Id" />
+                                <input class="input input--sm" name="minQty" type="number" step="0.01" min="0" value="@Tr.Input(lv?.MinQty)" placeholder="–" style="width:90px" />
+                                <button class="btn btn--sm">Kaydet</button></form></td>
+                        </tr>
+                    }
+                </tbody>
+            </table></div></div>
+        </div>
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-history"></i>Hareket geçmişi</h2><span class="muted small">son 100</span></div>
+            <div class="card__body--flush">
+                @if (moves.Count == 0) { <div class="empty">Hareket yok.</div> }
+                else
+                {
+                    <div class="table-wrap"><table class="table">
+                        <thead><tr><th>Zaman</th><th>Tür</th><th>Konum</th><th class="right">Miktar</th><th class="right">Sonra</th><th>Açıklama</th><th>Kişi</th></tr></thead>
+                        <tbody>
+                            @foreach (var m in moves)
+                            {
+                                <tr><td class="small nowrap">@Tr.DateTimeText(m.CreatedAt)</td><td>@Tr.Label(m.Type)</td><td class="small">@m.Location?.Name</td>
+                                    <td class="right strong @(m.Qty < 0 ? "bad" : "ok")">@(m.Type == MovementType.Sayim ? "=" : m.Qty > 0 ? "+" : "")@Tr.Num(m.Qty)</td>
+                                    <td class="right">@Tr.Num(m.QtyAfter)</td>
+                                    <td class="small">@m.Note @if (m.Job != null) { <a href="/panel/isler/@m.JobId">@m.Job.No</a> }</td>
+                                    <td class="small">@m.User?.DisplayName</td></tr>
+                            }
+                        </tbody>
+                    </table></div>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="card" style="align-self:start">
+        <div class="card__head"><h2><i class="fas fa-exchange-alt"></i>Stok işlemi</h2></div>
+        <div class="card__body">
+            <form method="post" action="/panel/stok/urun/@Model.Id/hareket" class="form-grid" id="moveForm">
+                <div class="seg span-12" style="justify-self:start">
+                    @foreach (var (t, label) in new[] { (MovementType.Giris, "Giriş"), (MovementType.Cikis, "Çıkış"), (MovementType.Transfer, "Transfer"), (MovementType.Sayim, "Sayım") })
+                    {
+                        <button type="button" class="@(t == MovementType.Giris ? "is-active" : "")" data-type="@t">@label</button>
+                    }
+                </div>
+                <input type="hidden" name="type" value="Giris" />
+                <label class="field"><span data-from-label>Konum</span><select name="locationId">@foreach (var l in locs) { <option value="@l.Id">@l.Name</option> }</select></label>
+                <label class="field" data-to hidden><span>Hedef konum</span><select name="toLocationId">@foreach (var l in locs) { <option value="@l.Id" selected="@(l.Kind == LocationKind.Arac)">@l.Name</option> }</select></label>
+                <label class="field"><span data-qty-label>Miktar</span><input name="qty" type="number" step="0.01" min="0" required /></label>
+                <label class="field"><span>Not</span><input name="note" maxlength="300" placeholder="Tedarikçi, fatura no, sebep…" /></label>
+                <label class="check small" data-force hidden><input type="checkbox" name="force" value="true" /> Stok yetersizse eksiye düşsün</label>
+                <div class="form-actions"><button class="btn btn--primary" style="width:100%"><i class="fas fa-check"></i>Kaydet</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+@section Scripts {
+<script>
+(function () {
+    const f = document.getElementById("moveForm");
+    f.querySelectorAll("[data-type]").forEach((b) => b.addEventListener("click", () => {
+        f.querySelectorAll("[data-type]").forEach((x) => x.classList.toggle("is-active", x === b));
+        const t = b.dataset.type;
+        f.querySelector("[name=type]").value = t;
+        f.querySelector("[data-to]").hidden = t !== "Transfer";
+        f.querySelector("[data-force]").hidden = t !== "Cikis";
+        f.querySelector("[data-from-label]").textContent = t === "Transfer" ? "Kaynak konum" : "Konum";
+        f.querySelector("[data-qty-label]").textContent = t === "Sayim" ? "Sayılan miktar (yeni değer)" : "Miktar";
+    }));
+})();
+</script>
+}

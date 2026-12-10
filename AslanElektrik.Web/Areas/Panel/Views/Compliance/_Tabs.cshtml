@@ -1,0 +1,5 @@
+@{ var p = Context.Request.Path.Value ?? ""; }
+<nav class="tabs">
+    <a class="@(p == "/panel/uyum" ? "is-active" : "")" href="/panel/uyum"><i class="fas fa-tachometer-alt"></i> Ölçüm arşivi</a>
+    <a class="@(p == "/panel/uyum/belgeler" ? "is-active" : "")" href="/panel/uyum/belgeler"><i class="fas fa-id-badge"></i> Personel belgeleri</a>
+</nav>

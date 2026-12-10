@@ -1,0 +1,44 @@
+@model List<AslanElektrik.Web.Areas.Panel.Controllers.ChartPoint>
+@{
+    // Tek seri sütun grafiği (sunucu tarafında SVG). Etiket yalnızca güncel ve en yüksek sütunda; diğerleri ipucunda.
+    const int W = 640, H = 230, padL = 52, padB = 26, padT = 18;
+    var max = Model.Count == 0 ? 0 : Model.Max(p => p.Value);
+    decimal step = 1000;
+    foreach (var s in new decimal[] { 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000 }) { step = s; if (max / s <= 4) break; }
+    var top = Math.Max(step, Math.Ceiling(max / step) * step);
+    var plotW = W - padL - 8; var plotH = H - padT - padB;
+    var bw = Model.Count == 0 ? 0 : plotW / Model.Count;
+    var maxIdx = Model.FindIndex(p => p.Value == max && max > 0);
+    string K(decimal v) => v >= 1000 ? (v / 1000m).ToString("0.#", Tr.Culture) + " B" : v.ToString("0", Tr.Culture);
+}
+<div class="chart">
+    <svg viewBox="0 0 @W @H" role="img" aria-label="Aylık ciro grafiği">
+        @for (var t = 0m; t <= top; t += step)
+        {
+            var y = padT + plotH - (double)(t / top) * plotH;
+            <line class="gridline" x1="@padL" x2="@(W - 8)" y1="@y" y2="@y" />
+            @:<text class="axis-label" x="@(padL - 8)" y="@(y + 4)" text-anchor="end">@K(t)</text>
+        }
+        @for (var i = 0; i < Model.Count; i++)
+        {
+            var p = Model[i];
+            var h = top == 0 ? 0 : (double)(p.Value / top) * plotH;
+            var w = Math.Min(46, bw * 0.56);
+            var x = padL + i * bw + (bw - w) / 2;
+            var y = padT + plotH - h;
+            var r = Math.Min(4, h);
+            <g data-tip="@p.Long|@Tr.Money0(p.Value)">
+                <rect class="hit" x="@(padL + i * bw)" y="@padT" width="@bw" height="@plotH" />
+                @if (h > 0)
+                {
+                    <path class="mark @(p.Current ? "mark--current" : "")" d="M@(x),@(padT + plotH) V@(y + r) Q@(x),@(y) @(x + r),@(y) H@(x + w - r) Q@(x + w),@(y) @(x + w),@(y + r) V@(padT + plotH) Z" />
+                }
+                @if (p.Current || i == maxIdx)
+                {
+                    @:<text class="value-label" x="@(x + w / 2)" y="@(y - 6)" text-anchor="middle">@Tr.Money0(p.Value)</text>
+                }
+                <text class="axis-label" x="@(x + w / 2)" y="@(H - 6)" text-anchor="middle">@p.Label</text>
+            </g>
+        }
+    </svg>
+</div>

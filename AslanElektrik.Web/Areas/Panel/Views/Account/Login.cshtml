@@ -1,0 +1,62 @@
+@{
+    Layout = null;
+    var error = ViewData["Error"] as string;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Giriş · Aslaneroğlu Panel</title>
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="stylesheet" href="/tema/css/font-awesome-all.css" />
+    <link rel="stylesheet" href="/css/panel.css" asp-append-version="true" />
+</head>
+<body>
+<div class="login">
+    <canvas id="loginBolt" aria-hidden="true"></canvas>
+    <form class="login__card" method="post" action="/panel/giris">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+        <img class="login__logo" src="/img/logo-256.png" alt="Aslaneroğlu Elektrik" />
+        <h1>Yönetim Paneli</h1>
+        <p class="lead">Aslaneroğlu Elektrik ekip girişi</p>
+        @if (error != null)
+        {
+            <div class="flash flash--err"><i class="fas fa-exclamation-triangle"></i>@error</div>
+        }
+        <div class="form-grid">
+            <label class="field"><span>Kullanıcı adı</span><input name="username" autocomplete="username" autocapitalize="none" required autofocus /></label>
+            <label class="field"><span>Şifre</span><input name="password" type="password" autocomplete="current-password" required /></label>
+            <label class="check"><input type="checkbox" name="remember" value="true" checked /> Beni hatırla</label>
+            <button class="btn btn--primary" type="submit"><i class="fas fa-bolt"></i>Giriş yap</button>
+        </div>
+        <div class="login__foot"><a href="/depo">Teknisyen misiniz? Saha uygulaması →</a> · <a href="/">Siteye dön</a></div>
+    </form>
+</div>
+<script>
+// Arka planda ara sıra çakan ince şimşek
+(function () {
+    const c = document.getElementById("loginBolt"), x = c.getContext("2d");
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    function size() { c.width = innerWidth; c.height = innerHeight; }
+    size(); addEventListener("resize", size);
+    function bolt() {
+        let px = Math.random() * c.width, py = 0; const pts = [[px, py]];
+        while (py < c.height * (0.5 + Math.random() * 0.5)) { px += (Math.random() - .5) * 60; py += 14 + Math.random() * 22; pts.push([px, py]); }
+        let a = 1;
+        (function frame() {
+            x.clearRect(0, 0, c.width, c.height);
+            if (a <= 0) return;
+            x.globalAlpha = a; x.strokeStyle = "rgba(140,190,255,.9)"; x.shadowColor = "#4c8dff"; x.shadowBlur = 18; x.lineWidth = 1.6;
+            x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.stroke();
+            a -= 0.05; requestAnimationFrame(frame);
+        })();
+        setTimeout(bolt, 2500 + Math.random() * 4000);
+    }
+    setTimeout(bolt, 700);
+})();
+</script>
+</body>
+</html>

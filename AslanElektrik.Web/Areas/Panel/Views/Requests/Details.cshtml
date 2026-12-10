@@ -1,0 +1,57 @@
+@model ContactRequest
+@{ var matches = (List<Customer>)ViewData["Matches"]!; }
+<div class="page-head">
+    <div>
+        <div class="crumbs"><a href="/panel/talepler">Talepler</a> / #@Model.Id</div>
+        <div class="job-head"><h1>@Model.Name</h1><span class="chip chip--@Tr.Css(Model.Status)">@Tr.Label(Model.Status)</span>
+            @if (Model.IsUrgent) { <span class="chip chip--urgent">ACİL</span> }</div>
+        <p>@Tr.DateTimeText(Model.CreatedAt) · @Tr.Ago(Model.CreatedAt)</p>
+    </div>
+    <div class="page-head__actions">
+        <a class="btn" href="@Tr.TelHref(Model.Phone)"><i class="fas fa-phone"></i>@Model.Phone</a>
+        <a class="btn btn--wa" target="_blank" rel="noopener" href="https://wa.me/@Tr.WhatsAppNumber(Model.Phone)?text=@Uri.EscapeDataString($"Merhaba {Model.Name}, Aslaneroğlu Elektrik'e ulaştığınız için teşekkürler.")"><i class="fab fa-whatsapp"></i>WhatsApp</a>
+    </div>
+</div>
+<div class="grid grid-main">
+    <div class="card">
+        <div class="card__head"><h2><i class="far fa-envelope"></i>Talep</h2></div>
+        <div class="card__body">
+            <dl class="dl">
+                <dt>Hizmet</dt><dd>@(Model.ServiceName ?? "—")</dd>
+                <dt>Telefon</dt><dd><a href="@Tr.TelHref(Model.Phone)">@Model.Phone</a></dd>
+                <dt>E-posta</dt><dd>@(Model.Email ?? "—")</dd>
+                <dt>Mesaj</dt><dd style="white-space:pre-line">@(Model.Message ?? "—")</dd>
+                <dt>Müşteri kartı</dt><dd>@if (Model.Customer != null) { <a href="/panel/musteriler/@Model.CustomerId">@Model.Customer.Name</a> } else { <span class="muted">Bağlı değil</span> }</dd>
+                @if (Model.JobId != null) { <dt>İş emri</dt><dd><a href="/panel/isler/@Model.JobId">İşe git →</a></dd> }
+            </dl>
+        </div>
+    </div>
+    <div class="stack">
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-bolt"></i>Sonraki adım</h2></div>
+            <div class="card__body" style="display:grid;gap:10px">
+                <a class="btn btn--primary" href="/panel/isler/yeni?talep=@Model.Id"><i class="fas fa-clipboard-list"></i>İş emrine dönüştür</a>
+                <a class="btn" href="/panel/teklifler/yeni?talep=@Model.Id"><i class="fas fa-file-invoice"></i>Teklif hazırla</a>
+                @if (Model.CustomerId == null)
+                {
+                    <form method="post" action="/panel/talepler/@Model.Id/musteri"><button class="btn" style="width:100%"><i class="fas fa-user-plus"></i>Yeni müşteri kartı aç</button></form>
+                    @foreach (var c in matches)
+                    {
+                        <form method="post" action="/panel/talepler/@Model.Id/musteri"><input type="hidden" name="customerId" value="@c.Id" />
+                            <button class="btn" style="width:100%"><i class="fas fa-link"></i>Mevcut müşteriye bağla: @c.Name</button></form>
+                    }
+                }
+            </div>
+        </div>
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-flag"></i>Durum</h2></div>
+            <div class="card__body">
+                <form method="post" action="/panel/talepler/@Model.Id/durum" class="filters" style="margin:0">
+                    <select class="select" name="status" style="flex:1">@foreach (var s in Enum.GetValues<RequestStatus>()) { <option value="@s" selected="@(Model.Status == s)">@Tr.Label(s)</option> }</select>
+                    <button class="btn btn--dark">Güncelle</button>
+                </form>
+                <form method="post" action="/panel/talepler/@Model.Id/sil" data-confirm="Talep silinsin mi?" style="margin-top:12px"><button class="btn btn--sm btn--danger"><i class="fas fa-trash"></i>Talebi sil</button></form>
+            </div>
+        </div>
+    </div>
+</div>

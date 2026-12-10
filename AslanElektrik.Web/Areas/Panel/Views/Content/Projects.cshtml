@@ -1,0 +1,13 @@
+@model List<SiteProject>
+<partial name="_Tabs" />
+<div class="filters"><span class="muted">En az bir proje eklendiğinde ana sayfada proje galerisi görünür.</span><a class="btn btn--primary" style="margin-left:auto" href="/panel/site/proje/yeni"><i class="fas fa-plus"></i>Yeni proje</a></div>
+@if (Model.Count == 0) { <div class="card"><div class="empty"><i class="far fa-images"></i><strong>Proje yok</strong>Yaptığınız işlerin fotoğraflarını ekleyin; siteye güven katar.</div></div> }
+<div class="photos" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px">
+    @foreach (var p in Model)
+    {
+        <a class="card" href="/panel/site/proje/@p.Id" style="text-decoration:none;color:inherit;overflow:hidden;@(p.IsActive ? "" : "opacity:.55")">
+            <div class="photo" style="border-radius:0">@if (p.ImagePath != null) { <img src="@p.ImagePath" alt="" /> }<span class="photo__tag">@Tr.Label(p.Category)</span></div>
+            <div style="padding:12px 14px"><strong>@p.Title</strong><div class="small muted">@p.Location</div></div>
+        </a>
+    }
+</div>

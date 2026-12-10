@@ -1,0 +1,480 @@
+@{
+    var S = Html.Settings();
+    var services = (List<SiteService>)ViewBag.Services;
+    var projects = (List<SiteProject>)ViewBag.Projects;
+    var testimonials = (List<Testimonial>)ViewBag.Testimonials;
+    var heroParts = S.Get("hero_title").Split('|', 2);
+    var stats = new List<(string Icon, string Value, string Label)>();
+    if (int.TryParse(S.Get("years_experience"), out var years) && years > 0) stats.Add(("icon-hands-on-experience", years.ToString(), "Yıllık tecrübe"));
+    if (int.TryParse(S.Get("stat_projects"), out var pr) && pr > 0) stats.Add(("icon-project-complete", pr.ToString(), "Tamamlanan iş"));
+    if (int.TryParse(S.Get("stat_customers"), out var cu) && cu > 0) stats.Add(("icon-happy-customer", cu.ToString(), "Mutlu müşteri"));
+    if (stats.Count > 0) stats.Add(("icon-technician-1", services.Count.ToString(), "Farklı hizmet"));
+    string Img(string key) => S.Get(key);
+}
+
+<!-- ================= Ana banner ================= -->
+<section class="main-slider-three ae-hero">
+    <canvas class="ae-hero__canvas" id="aeHeroCanvas" aria-hidden="true"></canvas>
+    <div class="ae-hero__visual" aria-hidden="true">
+        <div class="ae-hero__orbit"></div>
+        <div class="ae-hero__orbit ae-hero__orbit--2"></div>
+        <img src="/img/logo.png" alt="" width="420" height="420">
+    </div>
+    <div class="main-slider-three__carousel owl-carousel owl-theme">
+        @{
+            var slides = new[]
+            {
+                (Sub: S.Get("hero_subtitle"), T1: heroParts[0], T2: heroParts.Length > 1 ? heroParts[1] : "", Text: S.Get("hero_text"), Btn: ("/hizmetler", "Hizmetlerimiz")),
+                (Sub: "Acil elektrik servisi", T1: "Arıza mı var?", T2: "Hemen geliyoruz", Text: "Sigorta atması, kaçak akım, kısa devre ya da elektrik kesintisi… Arızanın kaynağını bulup güvenle onarıyoruz.", Btn: ("/iletisim", "Servis çağır")),
+                (Sub: "Pano · Topraklama · Şarj istasyonu", T1: "Yönetmeliğe uygun,", T2: "ölçülü ve raporlu", Text: "Pano yenileme, topraklama ölçümü ve elektrikli araç şarj ünitesi montajında işinizi ölçüm raporuyla teslim ediyoruz.", Btn: ("/iletisim", "Ücretsiz keşif")),
+            };
+        }
+        @foreach (var sl in slides)
+        {
+            <div class="item">
+                <div class="main-slider-three__bg ae-hero__bg"></div>
+                <div class="main-slider-three__overly ae-hero__overly"></div>
+                <div class="main-slider-three__shape-1">
+                    <img src="/tema/images/shapes/main-slider-three-shape-1.png" alt="" class="float-bob-x">
+                </div>
+                <div class="container">
+                    <div class="main-slider-three__content">
+                        <p class="main-slider-three__sub-title"><i class="fas fa-bolt"></i> @sl.Sub</p>
+                        <h2 class="main-slider-three__title">@sl.T1 <br><span>@sl.T2</span></h2>
+                        <p class="main-slider-three__text">@sl.Text</p>
+                        <div class="main-slider-three__btn-box ae-hero__btns">
+                            <a href="@Tr.TelHref(S.Get("phone"))" class="thm-btn"><i class="fas fa-phone-alt"></i> Hemen Ara</a>
+                            <a href="@sl.Btn.Item1" class="thm-btn ae-btn-ghost">@sl.Btn.Item2<span class="icon-arrow-right"></span></a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</section>
+
+<!-- ================= Hakkımızda ================= -->
+<section class="about-three">
+    <div class="container">
+        <div class="row">
+            <div class="col-xl-6">
+                <div class="about-three__left wow slideInLeft" data-wow-delay="100ms" data-wow-duration="2500ms">
+                    <div class="about-three__img-box">
+                        <div class="about-three__img">
+                            @if (!string.IsNullOrEmpty(Img("about_image_1")))
+                            {
+                                <img src="@Img("about_image_1")" alt="@S.Get("site_name") çalışma fotoğrafı">
+                            }
+                            else
+                            {
+                                <div class="ae-img-fallback ae-img-fallback--tall"><img src="/img/logo.png" alt="@S.Get("site_name")"></div>
+                            }
+                        </div>
+                        <div class="about-three__img-2">
+                            @if (!string.IsNullOrEmpty(Img("about_image_2")))
+                            {
+                                <img src="@Img("about_image_2")" alt="">
+                            }
+                            else
+                            {
+                                <div class="ae-img-fallback ae-img-fallback--icons">
+                                    <i class="icon-socket"></i><i class="icon-ceiling-lamp"></i><i class="icon-chirger"></i><i class="icon-certified"></i>
+                                </div>
+                            }
+                        </div>
+                        <div class="about-three__shape-1">
+                            <img src="/tema/images/shapes/about-three-shape-1.png" alt="">
+                        </div>
+                        <div class="about-three__shape-2"></div>
+                        @if (years > 0)
+                        {
+                            <div class="about-three__experience-box">
+                                <div class="about-three__count-box">
+                                    <h3 class="odometer" data-count="@years">00</h3>
+                                    <span>+</span>
+                                </div>
+                                <p class="about-three__experience-text">Yıllık tecrübe ile güvenli elektrik</p>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="about-three__experience-box ae-exp-box">
+                                <div class="about-three__count-box"><h3><i class="fas fa-bolt"></i></h3></div>
+                                <p class="about-three__experience-text">Konut · İş yeri · Sanayi elektrik hizmeti</p>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="col-xl-6">
+                <div class="about-three__right">
+                    <div class="section-title text-left sec-title-animation animation-style2">
+                        <h6 class="section-title__tagline"><span class="section-title__tagline-border"></span>Hakkımızda</h6>
+                        <h3 class="section-title__title title-animation">@S.Get("about_title")</h3>
+                    </div>
+                    <div class="about-three__text">@Html.Raw(Tr.Paragraphs(S.Get("about_text").Split("\n\n")[0]))</div>
+                    <ul class="about-three__points-list list-unstyled">
+                        <li><div class="icon"><span class="icon-check"></span></div><p>Yönetmeliğe uygun, topraklamalı ve ölçümlü işçilik</p></li>
+                        <li><div class="icon"><span class="icon-check"></span></div><p>Kaliteli ve garantili malzeme, temiz teslim</p></li>
+                    </ul>
+                    <ul class="about-three__points-two list-unstyled">
+                        <li>
+                            <div class="about-three__points-two-icon"><span class="icon-affordable-price"></span></div>
+                            <h3 class="about-three__points-two-title">Şeffaf fiyat</h3>
+                            <p class="about-three__points-two-text">Keşif sonrası net teklif,<br> sürpriz yok.</p>
+                        </li>
+                        <li>
+                            <div class="about-three__points-two-icon"><span class="icon-certified"></span></div>
+                            <h3 class="about-three__points-two-title">Garantili iş</h3>
+                            <p class="about-three__points-two-text">Ölçüm raporu ile<br> teslim.</p>
+                        </li>
+                        <li>
+                            <div class="about-three__points-two-icon"><span class="icon-customer-support"></span></div>
+                            <h3 class="about-three__points-two-title">Acil servis</h3>
+                            <p class="about-three__points-two-text">Arızalarda aynı gün<br> müdahale.</p>
+                        </li>
+                    </ul>
+                    <div class="about-three__btn-and-client-box">
+                        <div class="about-three__btn-box">
+                            <a href="/hakkimizda" class="thm-btn">Bizi Tanıyın<span class="icon-arrow-right"></span></a>
+                        </div>
+                        <div class="about-three__client-box">
+                            <div class="about-three__client-img">
+                                <img src="/img/logo-256.png" alt="">
+                            </div>
+                            <div class="about-three__client-content">
+                                <h4>@S.Get("owner_name")</h4>
+                                <p>Firma sahibi · Elektrik ustası</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ================= Hizmetler ================= -->
+<section class="services-three" id="hizmetler">
+    <div class="services-three__shape-1">
+        <img src="/tema/images/shapes/services-three-shape-1.png" alt="">
+    </div>
+    <div class="services-three__shape-2 rotate-me">
+        <img src="/tema/images/shapes/services-three-shape-2.png" alt="">
+    </div>
+    <div class="container">
+        <div class="section-title text-center sec-title-animation animation-style1">
+            <h6 class="section-title__tagline"><span class="section-title__tagline-border"></span>Hizmetlerimiz</h6>
+            <h3 class="section-title__title title-animation">Elektrikle ilgili her işiniz<br> için yanınızdayız</h3>
+        </div>
+        <div class="row">
+            @for (var i = 0; i < services.Count; i++)
+            {
+                var sv = services[i];
+                var anim = (i % 3) switch { 0 => "fadeInLeft", 1 => "fadeInUp", _ => "fadeInRight" };
+                <div class="col-xl-4 col-lg-4 col-md-6 wow @anim" data-wow-delay="@(100 + (i % 3) * 200)ms">
+                    <div class="services-three__single">
+                        <div class="services-three__icon"><span class="@sv.Icon"></span></div>
+                        <p class="services-three__sub-title">Hizmet @((i + 1).ToString("00"))</p>
+                        <h3 class="services-three__title"><a href="/hizmetler/@sv.Slug">@sv.Title</a></h3>
+                        <p class="services-three__text">@sv.Summary</p>
+                        <a href="/hizmetler/@sv.Slug" class="services-three__learn-more">Detaylı bilgi<span class="icon-arrow-right"></span></a>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+
+<!-- ================= İletişim / randevu ================= -->
+<section class="contact-one contact-two" id="iletisim">
+    <div class="contact-one__bg-color"></div>
+    <div class="container">
+        <div class="row">
+            <div class="col-xl-7 col-lg-6">
+                <div class="contact-one__left">
+                    <div class="ae-map">
+                        <iframe title="@S.Get("site_name") konumu" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+                                src="https://www.google.com/maps?q=@Uri.EscapeDataString(S.Get("address"))&output=embed"></iframe>
+                    </div>
+                    <div class="contact-one__call-box">
+                        <ul class="contact-one__call-list list-unstyled">
+                            <li>
+                                <div class="contact-one__call-icon"><span class="icon-call"></span></div>
+                                <div class="contact-one__content">
+                                    <p>Her zaman arayın:</p>
+                                    <h4><a href="@Tr.TelHref(S.Get("phone"))">@S.Get("phone")</a></h4>
+                                </div>
+                            </li>
+                            <li>
+                                <div class="contact-one__call-icon"><span class="fab fa-whatsapp"></span></div>
+                                <div class="contact-one__content">
+                                    <p>WhatsApp:</p>
+                                    <h4><a href="https://wa.me/@S.Get("whatsapp")" target="_blank" rel="noopener">Mesaj gönderin</a></h4>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="col-xl-5 col-lg-6">
+                <div class="contact-one__right">
+                    <div class="section-title text-left sec-title-animation animation-style2">
+                        <h6 class="section-title__tagline"><span class="section-title__tagline-border"></span>Teklif & Randevu</h6>
+                        <h3 class="section-title__title title-animation">Ücretsiz keşif için hemen bilgi bırakın</h3>
+                    </div>
+                    <form class="contact-one__form wow slideInRight" data-wow-delay="100ms" data-wow-duration="2500ms" action="/iletisim" method="post">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="ReturnTo" value="home">
+                        <input class="ae-hp" name="Website" tabindex="-1" autocomplete="off" aria-hidden="true">
+                        <div class="row">
+                            <div class="col-xl-6 col-lg-6 col-md-6">
+                                <div class="contact-one__input-box">
+                                    <input type="text" name="Name" placeholder="Adınız Soyadınız" required maxlength="100" autocomplete="name">
+                                </div>
+                            </div>
+                            <div class="col-xl-6 col-lg-6 col-md-6">
+                                <div class="contact-one__input-box">
+                                    <input type="tel" name="Phone" placeholder="Telefon (05xx…)" required maxlength="30" autocomplete="tel">
+                                </div>
+                            </div>
+                            <div class="col-xl-12">
+                                <div class="contact-one__input-box">
+                                    <select name="Service" class="ae-select ignore">
+                                        <option value="">Hizmet seçin</option>
+                                        @foreach (var sv in services)
+                                        {
+                                            <option>@sv.Title</option>
+                                        }
+                                        <option>Diğer</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-xl-12">
+                                <div class="contact-one__input-box text-message-box">
+                                    <textarea name="Message" placeholder="Yapılacak işi kısaca anlatın, adres/ilçe ekleyin." maxlength="3000"></textarea>
+                                </div>
+                                <label class="ae-check"><input type="checkbox" name="Urgent" value="true"> Acil arıza (elektrik kesik / kaçak / yanık kokusu)</label>
+                                <div class="contact-one__btn-box">
+                                    <button type="submit" class="thm-btn">Gönder<span class="icon-arrow-right"></span></button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@if (projects.Count > 0)
+{
+    var cats = projects.Select(p => p.Category).Distinct().OrderBy(c => c).ToList();
+    <!-- ================= Projeler ================= -->
+    <section class="project-three">
+        <div class="container">
+            <div class="section-title text-center sec-title-animation animation-style1">
+                <h6 class="section-title__tagline"><span class="section-title__tagline-border"></span>Projelerimiz</h6>
+                <h3 class="section-title__title title-animation">Son tamamladığımız işler</h3>
+            </div>
+            @if (cats.Count > 1)
+            {
+                <div class="project-three__menu-box">
+                    <ul class="project-filter clearfix post-filter has-dynamic-filters-counter list-unstyled">
+                        <li data-filter=".filter-item" class="active"><span class="filter-text">Tümü</span></li>
+                        @foreach (var c in cats)
+                        {
+                            <li data-filter=".cat-@c.ToString().ToLowerInvariant()"><span class="filter-text">@Tr.Label(c)</span></li>
+                        }
+                    </ul>
+                </div>
+            }
+            <div class="row filter-layout masonary-layout">
+                @foreach (var p in projects)
+                {
+                    <div class="col-xl-4 col-lg-4 col-md-6 filter-item cat-@p.Category.ToString().ToLowerInvariant()">
+                        <div class="project-three__single">
+                            <div class="project-three__img-box">
+                                <div class="project-three__img">
+                                    @if (p.ImagePath is not null)
+                                    {
+                                        <img src="@p.ImagePath" alt="@p.Title" loading="lazy">
+                                        <div class="project-three__arrow">
+                                            <a class="img-popup" href="@p.ImagePath" aria-label="Büyüt"><span class="icon-plus"></span></a>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="ae-img-fallback ae-img-fallback--project"><i class="fas fa-bolt"></i></div>
+                                    }
+                                    <div class="project-three__content">
+                                        <h2><a href="/projeler">@p.Title</a></h2>
+                                        <p>@(p.Location ?? Tr.Label(p.Category))</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+<!-- ================= Neden biz ================= -->
+<section class="why-choose-three">
+    <div class="why-choose-three__bg ae-why-bg wow slideInLeft" data-wow-delay="100ms" data-wow-duration="2500ms"
+         style="@(string.IsNullOrEmpty(Img("why_image")) ? "" : $"background-image:url({Img("why_image")})")">
+        @if (string.IsNullOrEmpty(Img("why_image")))
+        {
+            <canvas class="ae-why-canvas" aria-hidden="true"></canvas>
+            <img class="ae-why-logo" src="/img/logo.png" alt="">
+        }
+    </div>
+    <div class="container">
+        <div class="row">
+            <div class="col-xl-6 col-lg-5"></div>
+            <div class="col-xl-6 col-lg-7">
+                <div class="why-choose-three__right wow fadeInRight" data-wow-delay="300ms">
+                    <div class="section-title text-left sec-title-animation animation-style1">
+                        <h6 class="section-title__tagline"><span class="section-title__tagline-border"></span>Neden biz?</h6>
+                        <h3 class="section-title__title title-animation">Elektrikte ne yapacağınızı bilmediğinizde bize güvenin</h3>
+                    </div>
+                    <p class="why-choose-three__text-1">Elektrik işi göründüğü kadar basit değildir; yanlış kesitte bir kablo ya da eksik bir topraklama can ve mal güvenliğini tehlikeye atar. Biz her işi ölçerek, kontrol ederek ve kayıt altına alarak yapıyoruz.</p>
+                    <ul class="ae-why-list list-unstyled">
+                        <li><span class="icon-check"></span><div><strong>Önce güvenlik</strong><p>Kilitleme–etiketleme, gerilim kontrolü ve kaçak akım testi her işin standart adımı.</p></div></li>
+                        <li><span class="icon-check"></span><div><strong>Ölçüm ve rapor</strong><p>Topraklama ve izolasyon değerleri ölçülür, raporlanır ve size teslim edilir.</p></div></li>
+                        <li><span class="icon-check"></span><div><strong>Zamanında ve temiz</strong><p>Randevu saatinde başlar, işi bitirince alanı temiz bırakırız.</p></div></li>
+                    </ul>
+                    <div class="why-choose-three__btn-box">
+                        <a href="@Tr.TelHref(S.Get("phone"))" class="why-choose-three__btn thm-btn"><i class="fas fa-phone-alt"></i> Hemen Ara</a>
+                        <a href="/iletisim" class="why-choose-three__btn-two thm-btn">Ücretsiz keşif</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+@if (stats.Count > 0)
+{
+    <!-- ================= Rakamlar ================= -->
+    <section class="counter-two">
+        <div class="container">
+            <div class="counter-two__inner">
+                <div class="row">
+                    @for (var i = 0; i < stats.Count; i++)
+                    {
+                        <div class="col-xl-@(12 / stats.Count) col-lg-6 col-md-6 wow fadeInUp" data-wow-delay="@(100 * (i + 1))ms">
+                            <div class="counter-two__single @(i == 0 ? "counter-two__single-1" : "")">
+                                <div class="counter-two__icon"><span class="@stats[i].Icon"></span></div>
+                                <div class="counter-two__count-box">
+                                    <h3 class="odometer" data-count="@stats[i].Value">00</h3>
+                                    <span>+</span>
+                                </div>
+                                <p class="counter-two__text">@stats[i].Label</p>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </section>
+}
+
+<!-- ================= Çalışma süreci ================= -->
+<section class="process-two">
+    <div class="process-two__shape-1 wow slideInLeft" data-wow-delay="100ms" data-wow-duration="2500ms">
+        <img src="/tema/images/shapes/process-two-shape-1.png" alt="" class="float-bob-x">
+    </div>
+    <div class="container">
+        <div class="section-title text-center sec-title-animation animation-style1">
+            <h6 class="section-title__tagline"><span class="section-title__tagline-border"></span>Nasıl çalışıyoruz?</h6>
+            <h3 class="section-title__title title-animation">Üç adımda güvenli<br> elektrik</h3>
+        </div>
+        <div class="process-two__inner">
+            <ul class="list-unstyled row">
+                <li class="col-xl-4 col-lg-4 wow fadeInLeft" data-wow-delay="100ms">
+                    <div class="process-two__single">
+                        <div class="process-two__count"></div>
+                        <div class="process-two__icon"><span class="icon-phone-call"></span></div>
+                        <h3 class="process-two__title">Bize ulaşın</h3>
+                        <p class="process-two__text">Telefon, WhatsApp ya da formla işinizi<br> anlatın; size en kısa sürede<br> dönüş yapalım.</p>
+                    </div>
+                </li>
+                <li class="col-xl-4 col-lg-4 wow fadeInUp" data-wow-delay="200ms">
+                    <div class="process-two__single">
+                        <div class="process-two__count"></div>
+                        <div class="process-two__icon"><span class="icon-settings-1"></span></div>
+                        <h3 class="process-two__title">Keşif ve teklif</h3>
+                        <p class="process-two__text">Yerinde keşif yapar, malzeme ve<br> işçiliği kalem kalem gösteren<br> net bir teklif hazırlarız.</p>
+                    </div>
+                </li>
+                <li class="col-xl-4 col-lg-4 wow fadeInRight" data-wow-delay="300ms">
+                    <div class="process-two__single">
+                        <div class="process-two__count"></div>
+                        <div class="process-two__icon"><span class="icon-smart-lighting"></span></div>
+                        <h3 class="process-two__title">Güvenli uygulama</h3>
+                        <p class="process-two__text">İşi yönetmeliğe uygun yapar,<br> ölçümleri raporlar ve imzalı<br> servis formuyla teslim ederiz.</p>
+                    </div>
+                </li>
+            </ul>
+        </div>
+    </div>
+</section>
+
+<!-- ================= Kayan yazı ================= -->
+<section class="sliding-text">
+    <div class="sliding-text__inner">
+        <ul class="sliding-text__list marquee_mode-1 list-unstyled">
+            @foreach (var sv in services)
+            {
+                <li>
+                    <div class="icon"><i class="fas fa-bolt ae-marquee-bolt"></i></div>
+                    <p>@sv.Title</p>
+                </li>
+            }
+        </ul>
+    </div>
+</section>
+
+@if (testimonials.Count > 0)
+{
+    <!-- ================= Müşteri yorumları ================= -->
+    <section class="testimonial-three">
+        <div class="container">
+            <div class="section-title text-center sec-title-animation animation-style1">
+                <h6 class="section-title__tagline"><span class="section-title__tagline-border"></span>Müşteri yorumları</h6>
+                <h3 class="section-title__title title-animation">Müşterilerimiz<br> bizim için ne diyor?</h3>
+            </div>
+            <div class="testimonial-three__carousel owl-theme owl-carousel">
+                @foreach (var t in testimonials)
+                {
+                    <div class="item">
+                        <div class="testimonial-three__single">
+                            <div class="testimonial-three__img-box">
+                                <div class="testimonial-three__img ae-avatar">@(t.Name.Length > 0 ? t.Name[..1] : "?")</div>
+                            </div>
+                            <div class="testimonial-three__content">
+                                <div class="testimonial-three__name-box">
+                                    <h3>@t.Name</h3>
+                                    <p>@t.Location</p>
+                                </div>
+                                <div class="testimonial-three__ratting">
+                                    @for (var k = 0; k < Math.Clamp(t.Rating, 1, 5); k++)
+                                    {
+                                        <span class="fas fa-star"></span>
+                                    }
+                                </div>
+                                <p class="testimonial-three__text">@t.Text</p>
+                            </div>
+                            <div class="testimonial-three__quote"><span class="icon-quote"></span></div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+<partial name="_CtaBand" />

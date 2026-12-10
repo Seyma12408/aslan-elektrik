@@ -1,0 +1,50 @@
+@model AslanElektrik.Web.Areas.Panel.Controllers.SearchVm
+@{ var q = ViewData["Q"] as string ?? ""; }
+<div class="page-head"><div><h1>Arama</h1><p>“@q” için @Model.Total sonuç</p></div></div>
+@if (q.Length < 2)
+{
+    <div class="card"><div class="empty"><i class="fas fa-search"></i>En az iki karakter yazın.</div></div>
+}
+else if (Model.Total == 0)
+{
+    <div class="card"><div class="empty"><i class="fas fa-search"></i><strong>Sonuç bulunamadı</strong>Farklı bir kelime, telefon numarası veya barkod deneyin.</div></div>
+}
+<div class="grid grid-2">
+    @if (Model.Jobs.Count > 0)
+    {
+        <div class="card"><div class="card__head"><h2><i class="fas fa-clipboard-list"></i>İş emirleri</h2></div>
+            <div class="card__body--flush"><ul class="list">@foreach (var j in Model.Jobs) { <partial name="_JobRow" model="j" /> }</ul></div></div>
+    }
+    @if (Model.Customers.Count > 0)
+    {
+        <div class="card"><div class="card__head"><h2><i class="fas fa-address-card"></i>Müşteriler</h2></div>
+            <div class="card__body--flush"><ul class="list">
+                @foreach (var c in Model.Customers)
+                {
+                    <li><div class="list__main"><a class="list__title" href="/panel/musteriler/@c.Id">@c.Name</a><div class="list__sub">@c.Phone · @c.Address</div></div></li>
+                }
+            </ul></div></div>
+    }
+    @if (Model.Products.Count > 0)
+    {
+        <div class="card"><div class="card__head"><h2><i class="fas fa-box"></i>Ürünler</h2></div>
+            <div class="card__body--flush"><ul class="list">
+                @foreach (var p in Model.Products)
+                {
+                    <li><div class="list__main"><a class="list__title" href="/panel/stok/urun/@p.Id">@p.Name</a><div class="list__sub mono">@p.Barcode</div></div>
+                        <strong>@Tr.Num(p.TotalStock) @p.Unit</strong></li>
+                }
+            </ul></div></div>
+    }
+    @if (Model.Quotes.Count > 0)
+    {
+        <div class="card"><div class="card__head"><h2><i class="fas fa-file-invoice"></i>Teklifler</h2></div>
+            <div class="card__body--flush"><ul class="list">
+                @foreach (var x in Model.Quotes)
+                {
+                    <li><div class="list__main"><a class="list__title" href="/panel/teklifler/@x.Id">@x.Title</a><div class="list__sub">@x.No · @x.DisplayCustomer</div></div>
+                        <span class="chip chip--@Tr.Css(x.Status)">@Tr.Label(x.Status)</span></li>
+                }
+            </ul></div></div>
+    }
+</div>

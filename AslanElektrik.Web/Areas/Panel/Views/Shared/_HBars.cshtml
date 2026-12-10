@@ -1,0 +1,13 @@
+@model List<(string Label, decimal Value, string Text)>
+@{ var max = Model.Count == 0 ? 0 : Model.Max(x => x.Value); }
+<div class="hbars chart">
+    @foreach (var r in Model)
+    {
+        var pct = max <= 0 ? 0 : (double)(r.Value / max) * 100;
+        <div class="hbar" data-tip="@r.Label|@r.Text">
+            <span>@r.Label</span>
+            <div class="hbar__track"><div class="hbar__fill" style="width:@pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)%"></div></div>
+            <span class="hbar__val">@r.Text</span>
+        </div>
+    }
+</div>

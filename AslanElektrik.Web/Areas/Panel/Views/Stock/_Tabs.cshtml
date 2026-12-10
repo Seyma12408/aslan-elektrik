@@ -1,0 +1,7 @@
+@{ var p = Context.Request.Path.Value ?? ""; string A(string x) => p == x ? "is-active" : ""; }
+<nav class="tabs">
+    <a class="@(p == "/panel/stok" || p.StartsWith("/panel/stok/urun") ? "is-active" : "")" href="/panel/stok"><i class="fas fa-box"></i> Ürünler</a>
+    <a class="@A("/panel/stok/konumlar")" href="/panel/stok/konumlar"><i class="fas fa-truck"></i> Depo & araçlar</a>
+    <a class="@A("/panel/stok/hareketler")" href="/panel/stok/hareketler"><i class="fas fa-exchange-alt"></i> Hareketler</a>
+    <a class="@A("/panel/stok/siparis")" href="/panel/stok/siparis"><i class="fas fa-shopping-cart"></i> Sipariş listesi</a>
+</nav>

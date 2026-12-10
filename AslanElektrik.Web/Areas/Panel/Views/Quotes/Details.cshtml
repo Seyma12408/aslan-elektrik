@@ -1,0 +1,58 @@
+@model Quote
+@{ var phone = Model.Customer?.Phone ?? Model.CustomerPhone; }
+<div class="page-head">
+    <div>
+        <div class="crumbs"><a href="/panel/teklifler">Teklifler</a> / <span class="mono">@Model.No</span></div>
+        <div class="job-head"><h1>@Model.Title</h1><span class="chip chip--@Tr.Css(Model.Status)">@Tr.Label(Model.Status)</span></div>
+        <p>@Model.DisplayCustomer · @Tr.Date(Model.CreatedAt)@(Model.SentAt != null ? " · gönderildi " + Tr.Date(Model.SentAt) : "")</p>
+    </div>
+    <div class="page-head__actions">
+        @if (phone != null)
+        {
+            <form method="post" action="/panel/teklifler/@Model.Id/whatsapp" class="inline-form" target="_blank" data-multi><button class="btn btn--wa"><i class="fab fa-whatsapp"></i>WhatsApp ile gönder</button></form>
+        }
+        <a class="btn" href="/panel/teklifler/@Model.Id/yazdir" target="_blank"><i class="fas fa-print"></i>Yazdır / PDF</a>
+        <a class="btn btn--dark" href="/panel/teklifler/@Model.Id/duzenle"><i class="fas fa-pen"></i>Düzenle</a>
+        <div class="vp-dd">
+            <button class="btn btn--icon" type="button" data-dd aria-label="Diğer"><i class="fas fa-ellipsis-v"></i></button>
+            <div class="vp-dd__menu vp-dd__menu--right">
+                <form method="post" action="/panel/teklifler/@Model.Id/kopyala"><button><i class="far fa-copy"></i>Kopyala</button></form>
+                <form method="post" action="/panel/teklifler/@Model.Id/kopyala"><input type="hidden" name="asTemplate" value="true" /><button><i class="far fa-clone"></i>Şablon olarak kaydet</button></form>
+                <form method="post" action="/panel/teklifler/@Model.Id/sil" data-confirm="Teklif silinsin mi?"><button style="color:var(--red)"><i class="fas fa-trash"></i>Sil</button></form>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="grid grid-main">
+    <div><partial name="_QuoteDoc" model="Model" /></div>
+    <div class="stack">
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-flag"></i>Durum</h2></div>
+            <div class="card__body" style="display:grid;gap:10px">
+                @if (Model.JobId != null)
+                {
+                    <a class="btn btn--primary" href="/panel/isler/@Model.JobId"><i class="fas fa-clipboard-list"></i>İş emrine git</a>
+                }
+                else
+                {
+                    <form method="post" action="/panel/teklifler/@Model.Id/ise-donustur" data-confirm="Bu tekliften iş emri oluşturulsun mu?"><button class="btn btn--primary" style="width:100%"><i class="fas fa-clipboard-check"></i>Kabul edildi → İş emri oluştur</button></form>
+                }
+                <form method="post" action="/panel/teklifler/@Model.Id/durum" class="filters" style="margin:0">
+                    <select class="select" name="status" style="flex:1">@foreach (var s in Enum.GetValues<QuoteStatus>()) { <option value="@s" selected="@(Model.Status == s)">@Tr.Label(s)</option> }</select>
+                    <button class="btn">Güncelle</button>
+                </form>
+            </div>
+        </div>
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-chart-line"></i>Kârlılık</h2><span class="muted small">yalnızca sizde</span></div>
+            <div class="card__body">
+                <div class="totals" style="max-width:none">
+                    <div><span>Satış (KDV hariç)</span><span>@Tr.Money(Model.SubTotal)</span></div>
+                    <div><span>Maliyet</span><span>@Tr.Money(Model.Cost)</span></div>
+                    <div class="grand"><span>Kâr</span><span class="@(Model.Profit < 0 ? "bad" : "ok")">@Tr.Money(Model.Profit)</span></div>
+                    <div><span>Marj</span><span class="strong @(Model.MarginPercent < 0 ? "bad" : Model.MarginPercent < 20 ? "warn" : "ok")">%@Tr.Num(Model.MarginPercent)</span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

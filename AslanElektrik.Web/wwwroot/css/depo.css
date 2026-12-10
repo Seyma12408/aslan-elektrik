@@ -1,0 +1,89 @@
+/* Aslaneroğlu Saha & Depo — telefon uygulaması */
+body.dp { background: var(--bg); padding-bottom: calc(76px + env(safe-area-inset-bottom)); font-size: 15px; }
+.dp-top {
+    position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px; padding: 10px 14px; padding-top: calc(10px + env(safe-area-inset-top));
+    background: var(--navy); color: #fff; box-shadow: 0 4px 18px rgba(11, 21, 38, .25);
+}
+.dp-top h1 { font-size: 17px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dp-top__brand img { border-radius: 50%; display: block; box-shadow: 0 0 0 2px rgba(255, 183, 3, .6); }
+.dp-top__btn { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; color: #fff; background: rgba(255, 255, 255, .08); border: 0; font-size: 18px; cursor: pointer; text-decoration: none !important; }
+.dp-main { padding: 14px; max-width: 720px; margin: 0 auto; }
+.dp-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: grid; grid-template-columns: repeat(4, 1fr); background: #fff;
+    border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -6px 20px rgba(11, 21, 38, .06);
+}
+.dp-nav a { display: grid; justify-items: center; gap: 2px; padding: 9px 4px 8px; color: var(--muted); font-size: 11px; font-weight: 600; text-decoration: none !important; }
+.dp-nav a i { font-size: 19px; }
+.dp-nav a.is-active { color: var(--navy); }
+.dp-nav a.is-active i { color: #d99a00; }
+.dp-nav__scan i { width: 50px; height: 50px; margin-top: -26px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--navy) !important; box-shadow: 0 8px 20px rgba(255, 183, 3, .45); border: 4px solid #fff; }
+
+.dp-hello { background: var(--navy); color: #fff; border-radius: 18px; padding: 18px; margin-bottom: 14px; position: relative; overflow: hidden;
+    background-image: radial-gradient(300px 180px at 110% -20%, rgba(37, 99, 235, .55), transparent 70%); }
+.dp-hello h2 { font-size: 20px; }
+.dp-hello p { margin: 4px 0 0; color: #b9c6db; font-size: 13px; }
+.dp-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+.dp-tile { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 16px; color: var(--ink); text-decoration: none !important; display: grid; gap: 8px; box-shadow: var(--shadow); }
+.dp-tile i { font-size: 22px; color: #d99a00; }
+.dp-tile strong { font-size: 15px; }
+.dp-tile small { color: var(--muted); }
+.dp-tile--accent { background: var(--accent); border-color: var(--accent); }
+.dp-tile--accent i, .dp-tile--accent small { color: var(--navy); }
+
+.dp-job { display: block; background: #fff; border: 1px solid var(--line); border-left: 5px solid #334e7c; border-radius: 14px; padding: 13px 14px; margin-bottom: 10px; color: var(--ink); text-decoration: none !important; box-shadow: var(--shadow); }
+.dp-job--Yolda { border-left-color: var(--blue); }
+.dp-job--Sahada { border-left-color: var(--amber); }
+.dp-job--Tamamlandi { border-left-color: var(--green); opacity: .7; }
+.dp-job--acil { border-left-color: var(--red); }
+.dp-job__top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.dp-job strong { font-size: 15.5px; display: block; margin-top: 4px; }
+.dp-job small { color: var(--muted); display: block; }
+
+.dp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.dp-actions .btn { height: 48px; font-size: 15px; border-radius: 12px; }
+.dp-big { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.dp-big form { margin: 0; }
+.dp-big button { width: 100%; height: 64px; border-radius: 14px; border: 1px solid var(--line); background: #fff; font-weight: 700; font-size: 13px; display: grid; place-items: center; gap: 2px; cursor: pointer; }
+.dp-big button i { font-size: 19px; }
+.dp-big button.is-current { background: var(--navy); color: #fff; border-color: var(--navy); }
+.dp-big button[disabled] { opacity: .45; }
+.dp-section { margin-bottom: 14px; }
+.dp-section > h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 2px 8px; }
+
+/* Barkod ekranı */
+.scan-loc { display: flex; gap: 8px; margin-bottom: 12px; }
+.scan-loc select { flex: 1; height: 44px; border-radius: 12px; border: 1px solid var(--line); padding: 0 12px; background: #fff; font-weight: 600; }
+.scan-mode { display: grid; grid-template-columns: repeat(3, 1fr); background: #e9edf4; border-radius: 12px; padding: 4px; gap: 4px; margin-bottom: 12px; }
+.scan-mode button { border: 0; background: none; height: 40px; border-radius: 9px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
+.scan-mode button.is-active { background: #fff; box-shadow: 0 1px 4px rgba(15, 27, 45, .15); color: var(--ink); }
+.scan-mode button[data-mode=giris].is-active { color: var(--green); }
+.scan-mode button[data-mode=cikis].is-active { color: var(--red); }
+.scan-mode button[data-mode=sayim].is-active { color: var(--blue); }
+#reader { border-radius: 16px; overflow: hidden; background: #000; margin-bottom: 12px; }
+#reader video { border-radius: 16px; }
+.scan-cam { width: 100%; height: 56px; border-radius: 14px; font-size: 16px; margin-bottom: 10px; }
+.scan-manual { display: flex; gap: 8px; margin-bottom: 14px; }
+.scan-manual input { flex: 1; height: 46px; border-radius: 12px; border: 1px solid var(--line); padding: 0 14px; font-family: var(--mono); font-size: 16px; }
+.scan-manual button { height: 46px; }
+.pcard { background: #fff; border-radius: 18px; border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(15, 27, 45, .1); padding: 16px; margin-bottom: 14px; animation: flashIn .25s ease; }
+.pcard h2 { font-size: 18px; }
+.pcard__meta { color: var(--muted); font-size: 13px; margin: 2px 0 12px; }
+.pcard__stock { display: flex; gap: 10px; margin-bottom: 12px; }
+.pcard__stock div { flex: 1; background: var(--bg); border-radius: 12px; padding: 10px 12px; }
+.pcard__stock small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.pcard__stock strong { font-size: 20px; }
+.qty { display: grid; grid-template-columns: 56px minmax(0,1fr) 56px; gap: 8px; margin-bottom: 10px; }
+.qty button { height: 54px; border-radius: 12px; border: 1px solid var(--line); background: #fff; font-size: 22px; font-weight: 700; cursor: pointer; }
+.qty input { width: 100%; min-width: 0; height: 54px; border-radius: 12px; border: 2px solid var(--line); text-align: center; font-size: 22px; font-weight: 700; }
+.pcard .btn--go { width: 100%; height: 56px; font-size: 17px; border-radius: 14px; }
+.btn--go.giris { background: var(--green); border-color: var(--green); color: #fff; }
+.btn--go.cikis { background: var(--red); border-color: var(--red); color: #fff; }
+.btn--go.sayim { background: var(--blue); border-color: var(--blue); color: #fff; }
+.recent li { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--line-2); }
+.recent li:first-child { border-top: 0; }
+.recent b { min-width: 58px; text-align: center; border-radius: 8px; padding: 3px 6px; font-size: 13px; }
+.recent .in b { background: #dcfce7; color: #166534; }
+.recent .out b { background: #fee2e2; color: #991b1b; }
+.recent .cnt b { background: #dbeafe; color: #1e40af; }
+.job-banner { background: #fff7e0; border: 1px solid #fde68a; color: #78350f; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 13.5px; }
+@media (min-width: 900px) { .dp-nav { left: 50%; transform: translateX(-50%); max-width: 720px; border-radius: 18px 18px 0 0; } }

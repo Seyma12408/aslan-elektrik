@@ -1,0 +1,14 @@
+@model Job
+<li>
+    <span class="list__time">@(Model.ScheduledStart is null ? "—" : Tr.Time(Model.ScheduledStart))</span>
+    <div class="list__main">
+        <a class="list__title" href="/panel/isler/@Model.Id">@Model.Title</a>
+        <div class="list__sub">@Model.No · @(Model.Customer?.Name ?? "Müşterisiz")@(Model.Address is null ? "" : " · " + Model.Address)</div>
+    </div>
+    @if (Model.Priority == JobPriority.Acil) { <span class="chip chip--urgent">ACİL</span> }
+    @if (Model.Technician != null)
+    {
+        <span class="avatar avatar--sm" style="--c:@Model.Technician.Color" title="@Model.Technician.DisplayName">@Model.Technician.Initials</span>
+    }
+    <span class="chip chip--@Tr.Css(Model.Status)">@Tr.Label(Model.Status)</span>
+</li>

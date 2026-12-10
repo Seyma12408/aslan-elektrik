@@ -1,0 +1,45 @@
+@model List<AslanElektrik.Web.Areas.Panel.Controllers.TeamRow>
+<div class="page-head">
+    <div><h1>Ekip & Yetkiler</h1><p>Yönetici: her şey · Ofis: panel (ayarlar ve ekip hariç) · Teknisyen: yalnızca saha/depo uygulaması</p></div>
+    <div class="page-head__actions"><button class="btn btn--primary" data-dialog="#uDlg" data-fill-id="" data-fill-user-name="" data-fill-full-name="" data-fill-title="" data-fill-role="Teknisyen" data-fill-color="#2563eb" data-fill-is-technician="true" data-fill-phone="" data-fill-is-active="true"><i class="fas fa-user-plus"></i>Yeni kullanıcı</button></div>
+</div>
+<div class="card">
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>Kişi</th><th>Kullanıcı adı</th><th>Rol</th><th>Takvimde</th><th>Son konum</th><th>Durum</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var r in Model)
+            {
+                var u = r.User;
+                <tr style="@(u.IsActive ? "" : "opacity:.55")">
+                    <td><span class="avatar avatar--sm" style="--c:@u.Color">@u.Initials</span> <strong>@u.DisplayName</strong> <span class="small muted">@u.Title</span></td>
+                    <td class="mono small">@u.UserName</td>
+                    <td><span class="chip chip--@(r.Role == Roles.Yonetici ? "violet" : r.Role == Roles.Ofis ? "blue" : "amber") chip--plain">@Roles.Label(r.Role)</span></td>
+                    <td>@(u.IsTechnician ? "Evet" : "—")</td>
+                    <td class="small">@(u.LastSeenAt is null ? "—" : Tr.Ago(u.LastSeenAt.Value))</td>
+                    <td>@if (u.IsActive) { <span class="chip chip--green">Etkin</span> } else { <span class="chip chip--gray">Pasif</span> }</td>
+                    <td class="actions"><button class="btn btn--sm" data-dialog="#uDlg" data-fill-id="@u.Id" data-fill-user-name="@u.UserName" data-fill-full-name="@u.FullName" data-fill-title="@u.Title"
+                            data-fill-role="@r.Role" data-fill-color="@u.Color" data-fill-is-technician="@(u.IsTechnician ? "true" : "false")" data-fill-phone="@u.PhoneNumber" data-fill-is-active="@(u.IsActive ? "true" : "false")"><i class="fas fa-pen"></i>Düzenle</button></td>
+                </tr>
+            }
+        </tbody>
+    </table></div>
+</div>
+<div class="card" style="margin-top:18px"><div class="card__body small muted">
+    <i class="fas fa-info-circle"></i> Teknisyenler telefonlarından <strong>depo.aslanerogluelektrik.com</strong> adresine kendi kullanıcı adlarıyla girer: günlük işlerini görür, durum günceller, fotoğraf/ölçüm/imza ekler, barkodla malzeme düşer.
+</div></div>
+<dialog class="modal" id="uDlg">
+    <div class="modal__head"><h3>Kullanıcı</h3><button type="button" data-close aria-label="Kapat">×</button></div>
+    <form method="post" action="/panel/ekip" class="modal__body form-grid" autocomplete="off">
+        <input type="hidden" name="id" />
+        <label class="field span-6"><span>Ad soyad</span><input name="fullName" required maxlength="100" /></label>
+        <label class="field span-6"><span>Kullanıcı adı</span><input name="userName" required pattern="[a-z0-9._\-]+" title="küçük harf, rakam, . _ -" autocapitalize="none" /></label>
+        <label class="field span-6"><span>Unvan</span><input name="title" maxlength="50" placeholder="Usta, kalfa…" /></label>
+        <label class="field span-6"><span>Telefon</span><input name="phone" type="tel" /></label>
+        <label class="field span-6"><span>Rol</span><select name="role">@foreach (var r in Roles.All) { <option value="@r">@Roles.Label(r)</option> }</select></label>
+        <label class="field span-3"><span>Renk</span><input name="color" type="color" value="#2563eb" /></label>
+        <label class="field span-12"><span>Şifre</span><input name="password" type="password" minlength="8" autocomplete="new-password" placeholder="Düzenlemede boş bırakırsanız değişmez" /></label>
+        <label class="check span-6"><input type="checkbox" name="isTechnician" value="true" /><input type="hidden" name="isTechnician" value="false" /> Takvimde teknisyen olarak göster</label>
+        <label class="check span-6"><input type="checkbox" name="isActive" value="true" checked /><input type="hidden" name="isActive" value="false" /> Etkin</label>
+        <div class="form-actions"><button type="button" class="btn" data-close>Vazgeç</button><button class="btn btn--primary">Kaydet</button></div>
+    </form>
+</dialog>

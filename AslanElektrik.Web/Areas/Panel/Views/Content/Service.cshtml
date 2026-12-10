@@ -1,0 +1,28 @@
+@model SiteService
+@{ var isNew = Model.Id == 0; }
+<partial name="_Tabs" />
+<form method="post" action="/panel/site/hizmet/@(isNew ? "" : Model.Id.ToString())" enctype="multipart/form-data" class="card" style="max-width:920px">
+    <div class="card__head"><h2><i class="fas fa-concierge-bell"></i>@(isNew ? "Yeni hizmet" : Model.Title)</h2></div>
+    <div class="card__body">
+        <div asp-validation-summary="All"></div>
+        <div class="form-grid">
+            <label class="field span-8"><span>Başlık *</span><input asp-for="Title" required /></label>
+            <label class="field span-4"><span>Sıra</span><input asp-for="Sort" type="number" /></label>
+            <label class="field span-8"><span>Adres (boşsa başlıktan)</span><input asp-for="Slug" /></label>
+            <label class="field span-4"><span>Simge</span>
+                <select asp-for="Icon">@foreach (var i in AslanElektrik.Web.Areas.Panel.Controllers.ContentController.Icons) { <option value="@i">@i</option> }</select></label>
+            <label class="field"><span>Kısa açıklama (kartlarda)</span><textarea asp-for="Summary" rows="2" maxlength="500"></textarea></label>
+            <label class="field"><span>Detay metni (paragraflar arasında boş satır bırakın)</span><textarea asp-for="Body" rows="9"></textarea></label>
+            <label class="field span-8"><span>Görsel</span><input type="file" name="image" accept="image/*" /></label>
+            <label class="check span-4"><input asp-for="IsActive" /> Sitede yayında</label>
+            @if (Model.ImagePath != null)
+            {
+                <div class="span-12" style="display:flex;gap:14px;align-items:center"><img src="@Model.ImagePath" alt="" style="height:90px;border-radius:10px" /><label class="check"><input type="checkbox" name="removeImage" value="true" /> Görseli kaldır</label></div>
+            }
+        </div>
+        <div class="form-actions" style="margin-top:14px">
+            @if (!isNew) { <button class="btn btn--danger" formaction="/panel/site/hizmet/@Model.Id/sil" formnovalidate data-confirm="Hizmet silinsin mi?" style="margin-right:auto"><i class="fas fa-trash"></i>Sil</button> }
+            <a class="btn" href="/panel/site">Vazgeç</a><button class="btn btn--primary"><i class="fas fa-save"></i>Kaydet</button>
+        </div>
+    </div>
+</form>

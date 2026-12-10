@@ -1,0 +1,20 @@
+@model List<SiteService>
+<partial name="_Tabs" />
+<div class="filters"><span class="muted">Sitede sıra numarasına göre listelenir.</span><a class="btn btn--primary" style="margin-left:auto" href="/panel/site/hizmet/yeni"><i class="fas fa-plus"></i>Yeni hizmet</a></div>
+<div class="card">
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>Sıra</th><th>Hizmet</th><th>Adres</th><th>Durum</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var s in Model)
+            {
+                <tr>
+                    <td>@s.Sort</td>
+                    <td><a class="row-link" href="/panel/site/hizmet/@s.Id">@s.Title</a><div class="small muted">@s.Summary</div></td>
+                    <td class="small"><a href="/hizmetler/@s.Slug" target="_blank">/hizmetler/@s.Slug</a></td>
+                    <td>@if (s.IsActive) { <span class="chip chip--green">Yayında</span> } else { <span class="chip chip--gray">Gizli</span> }</td>
+                    <td class="actions"><a class="btn btn--sm" href="/panel/site/hizmet/@s.Id"><i class="fas fa-pen"></i></a></td>
+                </tr>
+            }
+        </tbody>
+    </table></div>
+</div>

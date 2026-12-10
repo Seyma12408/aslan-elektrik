@@ -1,0 +1,62 @@
+@model List<Measurement>
+@{
+    var stats = ((int Total, int Bad, int Due))ViewData["Stats"]!;
+    var customers = (List<Customer>)ViewData["Customers"]!;
+    var f = ((MeasurementType?, bool, bool, int?))ViewData["F"]!;
+}
+<div class="page-head">
+    <div><h1>Güvenlik & Uyum</h1><p>Ölçüm kayıtları, uygunsuzluklar ve periyodik kontrol takibi</p></div>
+    <div class="page-head__actions"><button class="btn btn--primary" data-dialog="#measDlg"><i class="fas fa-plus"></i>Ölçüm ekle</button></div>
+</div>
+<partial name="_Tabs" />
+<div class="grid grid-3" style="margin-bottom:18px">
+    <div class="card kpi"><div class="kpi__label"><span class="kpi__icon kpi__icon--blue"><i class="fas fa-tachometer-alt"></i></span>Toplam ölçüm</div><div class="kpi__value">@stats.Total</div></div>
+    <div class="card kpi"><div class="kpi__label"><span class="kpi__icon kpi__icon--red"><i class="fas fa-times"></i></span>Sınır dışı</div><div class="kpi__value @(stats.Bad > 0 ? "bad" : "")">@stats.Bad</div><a class="kpi__link" href="?uygunsuz=true" aria-label="Uygunsuzlar"></a></div>
+    <div class="card kpi"><div class="kpi__label"><span class="kpi__icon"><i class="far fa-calendar"></i></span>30 gün içinde tekrar</div><div class="kpi__value">@stats.Due</div><a class="kpi__link" href="?yaklasan=true" aria-label="Yaklaşanlar"></a></div>
+</div>
+<form class="filters" method="get">
+    <select class="select" name="tur" data-autosubmit><option value="">Tüm ölçümler</option>@foreach (var t in Enum.GetValues<MeasurementType>()) { <option value="@t" selected="@(f.Item1 == t)">@Tr.Label(t)</option> }</select>
+    <select class="select" name="musteri" data-autosubmit><option value="">Tüm müşteriler</option>@foreach (var c in customers) { <option value="@c.Id" selected="@(f.Item4 == c.Id)">@c.Name</option> }</select>
+    <label class="check"><input type="checkbox" name="uygunsuz" value="true" checked="@f.Item2" data-autosubmit /> Yalnızca uygunsuz</label>
+    <label class="check"><input type="checkbox" name="yaklasan" value="true" checked="@f.Item3" data-autosubmit /> Tekrarı yaklaşan</label>
+</form>
+<div class="card">
+    @if (Model.Count == 0) { <div class="empty"><i class="fas fa-tachometer-alt"></i><strong>Ölçüm yok</strong>Ölçümler iş emirlerinden ya da buradan eklenir.</div> }
+    else
+    {
+        <div class="table-wrap"><table class="table">
+            <thead><tr><th>Tarih</th><th>Müşteri</th><th>Ölçüm</th><th>Nokta</th><th class="right">Değer</th><th>Sınır</th><th>Sonuç</th><th>Sonraki</th><th>Ölçen</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var m in Model)
+                {
+                    var due = m.NextDue != null && m.NextDue <= Tr.Today;
+                    <tr>
+                        <td class="small nowrap">@Tr.Date(m.MeasuredAt)</td>
+                        <td>@if (m.Customer != null) { <a href="/panel/musteriler/@m.CustomerId">@m.Customer.Name</a> } else { <span class="muted">—</span> }
+                            @if (m.Job != null) { <div class="small"><a href="/panel/isler/@m.JobId">@m.Job.No</a></div> }</td>
+                        <td>@Tr.Label(m.Type)</td><td class="small">@m.Point</td>
+                        <td class="right nowrap strong">@Tr.Num(m.Value) @MeasurementRules.Unit(m.Type)</td>
+                        <td class="small nowrap">@MeasurementRules.Limit(m.Type)</td>
+                        <td>@if (m.IsOk) { <span class="chip chip--green">Uygun</span> } else { <span class="chip chip--red">Uygunsuz</span> }</td>
+                        <td class="small nowrap @(due ? "bad strong" : "")">@Tr.Date(m.NextDue)</td>
+                        <td class="small">@m.MeasuredBy?.DisplayName</td>
+                        <td class="actions"><form method="post" action="/panel/uyum/olcum/@m.Id/sil" class="inline-form" data-confirm="Ölçüm silinsin mi?"><button class="btn btn--ghost btn--sm btn--icon" aria-label="Sil"><i class="fas fa-times"></i></button></form></td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+    }
+</div>
+<dialog class="modal" id="measDlg">
+    <div class="modal__head"><h3>Ölçüm ekle</h3><button type="button" data-close aria-label="Kapat">×</button></div>
+    <form method="post" action="/panel/uyum/olcum" class="modal__body form-grid">
+        <label class="field"><span>Müşteri</span><select name="customerId"><option value="">—</option>@foreach (var c in customers) { <option value="@c.Id">@c.Name</option> }</select></label>
+        <label class="field span-6"><span>Tür</span><select name="type">@foreach (var t in Enum.GetValues<MeasurementType>()) { <option value="@t">@Tr.Label(t) (@MeasurementRules.Limit(t))</option> }</select></label>
+        <label class="field span-6"><span>Değer</span><input name="value" type="number" step="0.001" min="0" required /></label>
+        <label class="field"><span>Ölçüm noktası / devre</span><input name="point" maxlength="200" /></label>
+        <label class="field span-6"><span>Ölçüm tarihi</span><input name="measuredAt" type="date" value="@Tr.InputDate(Tr.Today)" /></label>
+        <label class="field span-6"><span>Sonraki ölçüm</span><input name="nextDue" type="date" value="@Tr.InputDate(Tr.Today.AddYears(1))" /></label>
+        <label class="field"><span>Not</span><input name="note" maxlength="500" /></label>
+        <div class="form-actions"><button type="button" class="btn" data-close>Vazgeç</button><button class="btn btn--primary">Kaydet</button></div>
+    </form>
+</dialog>

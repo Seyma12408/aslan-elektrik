@@ -1,0 +1,180 @@
+@model AslanElektrik.Web.Areas.Panel.Controllers.QuoteForm
+@{
+    var customers = (List<Customer>)ViewData["Customers"]!;
+    var products = (List<Product>)ViewData["Products"]!;
+    var templates = (List<Quote>)ViewData["TemplatesList"]!;
+    var isNew = Model.Id == null;
+    var action = isNew ? "/panel/teklifler/yeni" : $"/panel/teklifler/{Model.Id}/duzenle";
+    var kind = Model.IsTemplate ? "şablon" : "teklif";
+}
+<div class="page-head">
+    <div><div class="crumbs"><a href="/panel/teklifler">Teklifler</a> / @(isNew ? "Yeni" : "Düzenle")</div>
+        <h1>@(isNew ? $"Yeni {kind}" : $"{(Model.IsTemplate ? "Şablonu" : "Teklifi")} düzenle")</h1></div>
+    @if (isNew && templates.Count > 0 && !Model.IsTemplate)
+    {
+        <form method="get" class="filters" style="margin:0">
+            @if (Model.CustomerId != null) { <input type="hidden" name="musteri" value="@Model.CustomerId" /> }
+            @if (Model.RequestId != null) { <input type="hidden" name="talep" value="@Model.RequestId" /> }
+            <select class="select" name="sablon" data-autosubmit><option value="">Şablondan doldur…</option>@foreach (var t in templates) { <option value="@t.Id">@t.Title</option> }</select>
+        </form>
+    }
+</div>
+<datalist id="productList">@foreach (var p in products) { <option value="@p.Name"></option> }</datalist>
+<script type="application/json" id="productData">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(products.Select(p => new { id = p.Id, name = p.Name, unit = p.Unit, price = p.SellPrice ?? 0, cost = p.BuyPrice ?? 0 })))</script>
+
+<form method="post" action="@action" id="quoteForm">
+    <input type="hidden" asp-for="RequestId" />
+    <input type="hidden" asp-for="IsTemplate" />
+    <div asp-validation-summary="All"></div>
+    <div class="grid grid-main">
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-file-invoice"></i>Başlık ve müşteri</h2></div>
+            <div class="card__body form-grid">
+                <label class="field"><span>Başlık *</span><input asp-for="Title" required placeholder="ör. 3+1 daire komple elektrik tesisatı" /></label>
+                @if (!Model.IsTemplate)
+                {
+                    <label class="field span-6"><span>Kayıtlı müşteri</span>
+                        <select asp-for="CustomerId" id="qCustomer">
+                            <option value="">— Kayıtsız müşteri —</option>
+                            @foreach (var c in customers) { <option value="@c.Id" data-address="@c.Address">@c.Name@(c.Phone is null ? "" : " · " + c.Phone)</option> }
+                        </select></label>
+                    <div class="span-6" id="qFree" hidden="@(Model.CustomerId != null)">
+                        <div class="form-grid">
+                            <label class="field span-6"><span>Müşteri adı</span><input asp-for="CustomerName" /></label>
+                            <label class="field span-6"><span>Telefon</span><input asp-for="CustomerPhone" type="tel" /></label>
+                        </div>
+                    </div>
+                    <label class="field"><span>İş adresi</span><input asp-for="Address" id="qAddress" /></label>
+                }
+            </div>
+        </div>
+        <div class="card">
+            <div class="card__head"><h2><i class="fas fa-sliders-h"></i>Koşullar</h2></div>
+            <div class="card__body form-grid">
+                @if (!Model.IsTemplate) { <label class="field span-6"><span>Geçerlilik</span><input asp-for="ValidUntil" type="date" /></label> }
+                <label class="field span-6"><span>KDV %</span><input asp-for="VatRate" type="number" min="0" max="100" step="1" value="@Tr.Input(Model.VatRate)" id="qVat" /></label>
+                <label class="field"><span>Ödeme koşulu</span><input asp-for="PaymentTerms" /></label>
+                <label class="field"><span>Notlar (teklifte görünür)</span><textarea asp-for="Notes" rows="3"></textarea></label>
+            </div>
+        </div>
+    </div>
+
+    <div class="card" style="margin-top:18px">
+        <div class="card__head"><h2><i class="fas fa-list"></i>Kalemler</h2><span class="muted small">Ürün adını yazınca stoktaki satış/alış fiyatı gelir · Maliyet yalnızca sizde görünür</span></div>
+        <div class="card__body--flush">
+            <div class="table-wrap">
+                <table class="table qitems">
+                    <thead><tr><th>Açıklama</th><th class="right">Miktar</th><th>Birim</th><th class="right">Birim fiyat ₺</th><th class="right">Birim maliyet ₺</th><th class="right">Tutar</th><th></th></tr></thead>
+                    <tbody id="qRows">
+                        @for (var i = 0; i < Model.Items.Count; i++)
+                        {
+                            var it = Model.Items[i];
+                            <tr>
+                                <td><input type="hidden" name="Items[@i].ProductId" value="@it.ProductId" data-f="pid" />
+                                    <input class="input" name="Items[@i].Description" value="@it.Description" list="productList" maxlength="250" data-f="desc" placeholder="Kalem açıklaması" /></td>
+                                <td><input class="input num" name="Items[@i].Qty" value="@Tr.Input(it.Qty)" type="number" step="0.01" min="0" data-f="qty" /></td>
+                                <td><input class="input unit" name="Items[@i].Unit" value="@it.Unit" maxlength="20" data-f="unit" /></td>
+                                <td><input class="input money" name="Items[@i].UnitPrice" value="@Tr.Input(it.UnitPrice)" type="number" step="0.01" min="0" data-f="price" /></td>
+                                <td><input class="input money" name="Items[@i].UnitCost" value="@Tr.Input(it.UnitCost)" type="number" step="0.01" min="0" data-f="cost" /></td>
+                                <td class="rowtotal" data-f="total"></td>
+                                <td><button type="button" class="btn btn--ghost btn--sm btn--icon" data-remove aria-label="Kalemi sil"><i class="fas fa-times"></i></button></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div style="padding:12px 18px;display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn" id="qAdd"><i class="fas fa-plus"></i>Kalem ekle</button>
+                <button type="button" class="btn" id="qAddLabor"><i class="fas fa-user-clock"></i>İşçilik ekle</button>
+            </div>
+            <div style="padding:0 18px 18px;display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;align-items:flex-end">
+                <div class="profit" id="qProfit"></div>
+                <div class="totals">
+                    <div><span>Ara toplam</span><span id="qSub"></span></div>
+                    <div><span>KDV</span><span id="qVatAmt"></span></div>
+                    <div class="grand"><span>Genel toplam</span><span id="qGrand"></span></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="form-actions" style="margin-top:16px">
+        <a class="btn" href="@(isNew ? "/panel/teklifler" : Model.IsTemplate ? "/panel/teklifler?sablon=true" : $"/panel/teklifler/{Model.Id}")">Vazgeç</a>
+        <button class="btn btn--primary"><i class="fas fa-save"></i>Kaydet</button>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+(function () {
+    const rows = document.getElementById("qRows");
+    const products = JSON.parse(document.getElementById("productData").textContent);
+    const laborRate = @Tr.Input(Tr.ParseDecimal(Html.Settings().Get("labor_rate")) ?? 0);
+    const laborCost = @Tr.Input(Tr.ParseDecimal(Html.Settings().Get("labor_cost_rate")) ?? 0);
+    const fmt = (v) => "₺" + v.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const num = (el) => parseFloat((el?.value || "0").replace(",", ".")) || 0;
+
+    function renumber() {
+        [...rows.rows].forEach((tr, i) => tr.querySelectorAll("[name]").forEach((el) => el.name = el.name.replace(/Items\[\d+\]/, `Items[${i}]`)));
+    }
+    function recalc() {
+        let sub = 0, cost = 0;
+        [...rows.rows].forEach((tr) => {
+            const q = num(tr.querySelector("[data-f=qty]")), p = num(tr.querySelector("[data-f=price]")), c = num(tr.querySelector("[data-f=cost]"));
+            tr.querySelector("[data-f=total]").textContent = fmt(q * p);
+            sub += q * p; cost += q * c;
+        });
+        const vat = Math.round(sub * num(document.getElementById("qVat")) ) / 100;
+        document.getElementById("qSub").textContent = fmt(sub);
+        document.getElementById("qVatAmt").textContent = fmt(vat);
+        document.getElementById("qGrand").textContent = fmt(sub + vat);
+        const profit = sub - cost, margin = sub ? Math.round(profit / sub * 1000) / 10 : 0;
+        const box = document.getElementById("qProfit");
+        box.className = "profit" + (margin < 0 ? " profit--neg" : margin < 20 ? " profit--low" : "");
+        box.innerHTML = "";
+        [["Maliyet", fmt(cost)], ["Kâr", fmt(profit)], ["Marj", "%" + margin.toLocaleString("tr-TR")]].forEach(([k, v]) => {
+            const s = document.createElement("span"); s.append(k + ": "); const b = document.createElement("b"); b.textContent = v; s.append(b); box.append(s);
+        });
+    }
+    function addRow(data = {}) {
+        const tr = rows.rows[0]?.cloneNode(true);
+        if (!tr) return;
+        tr.querySelectorAll("input").forEach((el) => el.value = "");
+        tr.querySelector("[data-f=qty]").value = data.qty ?? 1;
+        tr.querySelector("[data-f=unit]").value = data.unit ?? "adet";
+        if (data.desc) tr.querySelector("[data-f=desc]").value = data.desc;
+        if (data.price != null) tr.querySelector("[data-f=price]").value = data.price;
+        if (data.cost != null) tr.querySelector("[data-f=cost]").value = data.cost;
+        rows.appendChild(tr); renumber(); recalc();
+        if (!data.desc) tr.querySelector("[data-f=desc]").focus();
+    }
+    document.getElementById("qAdd").addEventListener("click", () => addRow());
+    document.getElementById("qAddLabor").addEventListener("click", () => addRow({ desc: "İşçilik", unit: "saat", qty: 8, price: laborRate, cost: laborCost }));
+    rows.addEventListener("click", (e) => {
+        if (!e.target.closest("[data-remove]")) return;
+        if (rows.rows.length === 1) { rows.rows[0].querySelectorAll("input").forEach((el) => el.value = ""); }
+        else e.target.closest("tr").remove();
+        renumber(); recalc();
+    });
+    rows.addEventListener("input", (e) => {
+        if (e.target.dataset.f === "desc") {
+            const tr = e.target.closest("tr"), p = products.find((x) => x.name === e.target.value);
+            tr.querySelector("[data-f=pid]").value = p ? p.id : "";
+            if (p) {
+                tr.querySelector("[data-f=unit]").value = p.unit;
+                if (!num(tr.querySelector("[data-f=price]"))) tr.querySelector("[data-f=price]").value = p.price;
+                tr.querySelector("[data-f=cost]").value = p.cost;
+            }
+        }
+        recalc();
+    });
+    document.getElementById("qVat").addEventListener("input", recalc);
+    const cust = document.getElementById("qCustomer");
+    cust?.addEventListener("change", () => {
+        document.getElementById("qFree").hidden = !!cust.value;
+        const a = document.getElementById("qAddress");
+        if (cust.value && !a.value) a.value = cust.selectedOptions[0].dataset.address || "";
+    });
+    recalc();
+})();
+</script>
+}

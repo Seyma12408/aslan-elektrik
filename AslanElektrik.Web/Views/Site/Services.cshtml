@@ -1,0 +1,33 @@
+@{
+    ViewData["Title"] = "Hizmetlerimiz";
+    var services = (List<SiteService>)ViewBag.Services;
+}
+<partial name="_PageHeader" model='("Hizmetlerimiz", (string?)null, (string?)null)' />
+<section class="services-three ae-inner">
+    <div class="container">
+        <div class="section-title text-center sec-title-animation animation-style1">
+            <h6 class="section-title__tagline"><span class="section-title__tagline-border"></span>Neler yapıyoruz?</h6>
+            <h3 class="section-title__title title-animation">Konut, iş yeri ve sanayi için<br> elektrik çözümleri</h3>
+        </div>
+        <div class="row">
+            @for (var i = 0; i < services.Count; i++)
+            {
+                var sv = services[i];
+                <div class="col-xl-4 col-lg-4 col-md-6 wow fadeInUp" data-wow-delay="@(100 + (i % 3) * 150)ms">
+                    <div class="services-three__single">
+                        @if (sv.ImagePath is not null)
+                        {
+                            <img class="ae-service-img" src="@sv.ImagePath" alt="@sv.Title" loading="lazy">
+                        }
+                        <div class="services-three__icon"><span class="@sv.Icon"></span></div>
+                        <p class="services-three__sub-title">Hizmet @((i + 1).ToString("00"))</p>
+                        <h3 class="services-three__title"><a href="/hizmetler/@sv.Slug">@sv.Title</a></h3>
+                        <p class="services-three__text">@sv.Summary</p>
+                        <a href="/hizmetler/@sv.Slug" class="services-three__learn-more">Detaylı bilgi<span class="icon-arrow-right"></span></a>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</section>
+<partial name="_CtaBand" />

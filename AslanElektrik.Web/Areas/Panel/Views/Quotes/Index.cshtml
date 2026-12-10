@@ -1,0 +1,50 @@
+@model List<Quote>
+@{
+    var counts = (Dictionary<QuoteStatus, int>)ViewData["Counts"]!;
+    var status = ViewData["Status"] as QuoteStatus?;
+    var tpl = (bool)ViewData["Template"]!;
+}
+<div class="page-head">
+    <div><h1>Teklif & Fatura</h1><p>Kalem bazlı teklif, KDV, kâr marjı ve WhatsApp ile gönderim</p></div>
+    <div class="page-head__actions">
+        <a class="btn" href="/panel/teklifler/yeni?yeniSablon=true"><i class="far fa-clone"></i>Yeni şablon</a>
+        <a class="btn btn--primary" href="/panel/teklifler/yeni"><i class="fas fa-plus"></i>Yeni teklif</a>
+    </div>
+</div>
+<div class="filters">
+    <div class="seg">
+        <a class="@(!tpl && status == null ? "is-active" : "")" href="/panel/teklifler">Tümü</a>
+        @foreach (var s in Enum.GetValues<QuoteStatus>()) { <a class="@(status == s ? "is-active" : "")" href="?durum=@s">@Tr.Label(s)<em>@counts.GetValueOrDefault(s)</em></a> }
+        <a class="@(tpl ? "is-active" : "")" href="?sablon=true"><i class="far fa-clone"></i> Şablonlar<em>@ViewData["Templates"]</em></a>
+    </div>
+    <form method="get" style="margin-left:auto">@if (tpl) { <input type="hidden" name="sablon" value="true" /> }<input class="input" type="search" name="q" value="@ViewData["Q"]" placeholder="No, başlık, müşteri…" /></form>
+</div>
+<div class="card">
+    @if (Model.Count == 0)
+    {
+        <div class="empty"><i class="fas fa-file-invoice"></i><strong>@(tpl ? "Şablon yok" : "Teklif yok")</strong>
+            @(tpl ? "Sık verdiğiniz teklifleri (ör. daire tesisatı, pano değişimi) şablon olarak kaydedin." : "İlk teklifinizi oluşturun.")</div>
+    }
+    else
+    {
+        <div class="table-wrap"><table class="table">
+            <thead><tr>@if (!tpl) { <th>No</th> }<th>Başlık</th>@if (!tpl) { <th>Müşteri</th><th>Tarih</th> }<th class="right">Toplam</th><th class="right">Marj</th>@if (!tpl) { <th>Durum</th> }<th></th></tr></thead>
+            <tbody>
+                @foreach (var q in Model)
+                {
+                    <tr>
+                        @if (!tpl) { <td class="mono nowrap"><a href="/panel/teklifler/@q.Id">@q.No</a></td> }
+                        <td><a class="row-link" href="@(tpl ? $"/panel/teklifler/{q.Id}/duzenle" : $"/panel/teklifler/{q.Id}")">@q.Title</a><div class="small muted">@q.Items.Count kalem</div></td>
+                        @if (!tpl) { <td>@q.DisplayCustomer</td><td class="small nowrap">@Tr.Date(q.CreatedAt)</td> }
+                        <td class="right nowrap strong">@Tr.Money(q.GrandTotal)</td>
+                        <td class="right @(q.MarginPercent < 0 ? "bad" : q.MarginPercent < 20 ? "warn" : "ok")">%@Tr.Num(q.MarginPercent)</td>
+                        @if (!tpl) { <td><span class="chip chip--@Tr.Css(q.Status)">@Tr.Label(q.Status)</span></td> }
+                        <td class="actions">
+                            @if (tpl) { <a class="btn btn--sm" href="/panel/teklifler/yeni?sablon=@q.Id"><i class="fas fa-magic"></i>Bu şablondan teklif</a> }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+    }
+</div>

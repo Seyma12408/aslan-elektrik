@@ -1,0 +1,11 @@
+@{ var p = Context.Request.Path.Value ?? ""; }
+<div class="page-head">
+    <div><h1>Web sitesi</h1><p>aslanerogluelektrik.com içeriği — değişiklikler sitede hemen görünür</p></div>
+    <div class="page-head__actions"><a class="btn" href="/" target="_blank"><i class="fas fa-external-link-alt"></i>Siteyi aç</a></div>
+</div>
+<nav class="tabs">
+    <a class="@(p == "/panel/site" || p.StartsWith("/panel/site/hizmet") ? "is-active" : "")" href="/panel/site"><i class="fas fa-concierge-bell"></i> Hizmetler</a>
+    <a class="@(p.StartsWith("/panel/site/proje") ? "is-active" : "")" href="/panel/site/projeler"><i class="far fa-images"></i> Projeler</a>
+    <a class="@(p.StartsWith("/panel/site/yorum") ? "is-active" : "")" href="/panel/site/yorumlar"><i class="far fa-comment"></i> Yorumlar</a>
+    @if (User.IsInRole(Roles.Yonetici)) { <a class="@(p.StartsWith("/panel/site/ayarlar") ? "is-active" : "")" href="/panel/site/ayarlar"><i class="fas fa-cog"></i> Ayarlar</a> }
+</nav>

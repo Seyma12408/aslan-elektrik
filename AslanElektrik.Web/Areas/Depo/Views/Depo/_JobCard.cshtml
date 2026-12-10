@@ -1,0 +1,10 @@
+@model Job
+@{ var cls = Model.Priority == JobPriority.Acil && Model.Status != JobStatus.Tamamlandi ? "dp-job--acil" : "dp-job--" + Model.Status; }
+<a class="dp-job @cls" href="/depo/is/@Model.Id">
+    <div class="dp-job__top">
+        <span class="mono small">@(Model.ScheduledStart is null ? "Saat yok" : Tr.Date(Model.ScheduledStart) == Tr.Date(DateTime.UtcNow) ? Tr.Time(Model.ScheduledStart) : Tr.DateTimeText(Model.ScheduledStart))</span>
+        <span>@if (Model.Priority == JobPriority.Acil) { <span class="chip chip--urgent">ACİL</span> } <span class="chip chip--@Tr.Css(Model.Status)">@Tr.Label(Model.Status)</span></span>
+    </div>
+    <strong>@Model.Title</strong>
+    <small>@(Model.Customer?.Name ?? "")@(Model.Address is null ? "" : " · " + Model.Address)</small>
+</a>

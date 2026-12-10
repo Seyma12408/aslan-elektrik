@@ -1,0 +1,85 @@
+@model AslanElektrik.Web.Areas.Panel.Controllers.ReportVm
+@{
+    var profit = Model.Revenue - Model.Cost;
+    var margin = Model.Revenue == 0 ? 0 : Math.Round(profit / Model.Revenue * 100);
+    var conv = Model.QuotesTotal == 0 ? 0 : Math.Round(Model.QuotesWon * 100m / Model.QuotesTotal);
+    var today = Tr.Today;
+    var m0 = new DateOnly(today.Year, today.Month, 1);
+    string D(DateOnly d) => Tr.InputDate(d);
+    var qs = $"bas={D(Model.From)}&bit={D(Model.To)}";
+    var typeBars = Model.ByType.Select(r => (Tr.Label(r.Type), r.Revenue, Tr.Money0(r.Revenue))).ToList();
+}
+<div class="page-head">
+    <div><h1>Raporlar & Analiz</h1><p>@Tr.Date(Model.From) – @Tr.Date(Model.To) · tamamlanan işler, tutarlar KDV hariç</p></div>
+    <div class="page-head__actions"><a class="btn" href="/panel/raporlar/isler.csv?@qs"><i class="fas fa-file-csv"></i>İş listesi (CSV)</a></div>
+</div>
+<form class="filters" method="get">
+    <div class="seg">
+        <a href="?bas=@D(m0)&bit=@D(today)">Bu ay</a>
+        <a href="?bas=@D(m0.AddMonths(-1))&bit=@D(m0.AddDays(-1))">Geçen ay</a>
+        <a href="?bas=@D(m0.AddMonths(-2))&bit=@D(today)">Son 3 ay</a>
+        <a href="?bas=@D(new DateOnly(today.Year, 1, 1))&bit=@D(today)">Bu yıl</a>
+    </div>
+    <input class="input" type="date" name="bas" value="@D(Model.From)" />
+    <input class="input" type="date" name="bit" value="@D(Model.To)" />
+    <button class="btn"><i class="fas fa-sync"></i>Uygula</button>
+</form>
+
+<div class="grid grid-4">
+    <div class="card kpi"><div class="kpi__label"><span class="kpi__icon kpi__icon--green"><i class="fas fa-lira-sign"></i></span>Ciro</div><div class="kpi__value">@Tr.Money0(Model.Revenue)</div><div class="kpi__sub">@Model.Jobs.Count iş tamamlandı</div></div>
+    <div class="card kpi"><div class="kpi__label"><span class="kpi__icon kpi__icon--blue"><i class="fas fa-chart-line"></i></span>Brüt kâr</div><div class="kpi__value">@Tr.Money0(profit)</div><div class="kpi__sub">marj %@margin</div></div>
+    <div class="card kpi"><div class="kpi__label"><span class="kpi__icon"><i class="fas fa-hand-holding-usd"></i></span>Tahsilat (KDV dahil)</div><div class="kpi__value">@Tr.Money0(Model.Collected)</div>
+        <div class="kpi__sub">ort. iş tutarı @Tr.Money0(Model.Jobs.Count == 0 ? 0 : Model.Revenue / Model.Jobs.Count)</div></div>
+    <div class="card kpi"><div class="kpi__label"><span class="kpi__icon kpi__icon--red"><i class="fas fa-percentage"></i></span>Teklif dönüşümü</div><div class="kpi__value">%@conv</div><div class="kpi__sub">@Model.QuotesWon / @Model.QuotesTotal teklif · @Model.Requests web talebi</div></div>
+</div>
+
+<div class="grid grid-2" style="margin-top:18px">
+    <div class="card">
+        <div class="card__head"><h2><i class="fas fa-chart-bar"></i>Aylık ciro</h2><span class="muted">Son 12 ay</span></div>
+        <div class="card__body"><partial name="_ColumnChart" model="Model.Monthly" /></div>
+    </div>
+    <div class="card">
+        <div class="card__head"><h2><i class="fas fa-layer-group"></i>İş türüne göre ciro</h2></div>
+        <div class="card__body">
+            @if (typeBars.Count == 0) { <div class="empty">Bu aralıkta tamamlanan iş yok.</div> }
+            else { <partial name="_HBars" model="typeBars" /> }
+        </div>
+    </div>
+</div>
+
+<div class="card" style="margin-top:18px">
+    <div class="card__head"><h2><i class="fas fa-hard-hat"></i>Teknisyen performansı</h2></div>
+    <div class="card__body--flush">
+        @if (Model.ByTech.Count == 0) { <div class="empty">Veri yok.</div> }
+        else
+        {
+            <div class="table-wrap"><table class="table">
+                <thead><tr><th>Teknisyen</th><th class="right">Tamamlanan iş</th><th class="right">İşçilik saati</th><th class="right">Ort. sahada süre</th><th class="right">Ciro</th></tr></thead>
+                <tbody>
+                    @foreach (var r in Model.ByTech)
+                    {
+                        <tr><td><span class="avatar avatar--sm" style="--c:@r.User.Color">@r.User.Initials</span> @r.User.DisplayName</td><td class="right">@r.Done</td>
+                            <td class="right">@Tr.Num(r.Hours)</td><td class="right">@(r.AvgMinutes > 0 ? $"{(int)r.AvgMinutes / 60} sa {(int)r.AvgMinutes % 60} dk" : "—")</td><td class="right strong">@Tr.Money0(r.Revenue)</td></tr>
+                    }
+                </tbody>
+            </table></div>
+        }
+    </div>
+</div>
+
+<div class="grid grid-2" style="margin-top:18px">
+    <div class="card">
+        <div class="card__head"><h2><i class="fas fa-star"></i>En çok iş yapılan müşteriler</h2></div>
+        <div class="card__body--flush">
+            @if (Model.TopCustomers.Count == 0) { <div class="empty">Veri yok.</div> }
+            <ul class="list">@foreach (var c in Model.TopCustomers) { <li><div class="list__main"><a class="list__title" href="/panel/musteriler/@c.Customer.Id">@c.Customer.Name</a><div class="list__sub">@c.Jobs iş</div></div><strong>@Tr.Money0(c.Revenue)</strong></li> }</ul>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card__head"><h2><i class="fas fa-boxes"></i>En çok kullanılan malzemeler</h2></div>
+        <div class="card__body--flush">
+            @if (Model.Materials.Count == 0) { <div class="empty">Veri yok.</div> }
+            <ul class="list">@foreach (var m in Model.Materials) { <li><div class="list__main"><span class="list__title">@m.Name</span><div class="list__sub">@Tr.Num(m.Qty) @m.Unit</div></div><strong>@Tr.Money0(m.Revenue)</strong></li> }</ul>
+        </div>
+    </div>
+</div>
