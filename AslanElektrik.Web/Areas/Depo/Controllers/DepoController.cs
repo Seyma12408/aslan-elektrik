@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AslanElektrik.Web.Areas.Depo.Controllers;
 
 public record MoveApiRequest(int ProductId, int LocationId, string Type, decimal Qty, string? Note, bool Force, int? JobId, int? ToLocationId);
+public record LinkBarcodeRequest(string Barcode);
 public record QuickProductRequest(string Barcode, string Name, string? Unit, decimal? SellPrice, string? Category, decimal? InitialQty, int? LocationId);
 public record PositionRequest(double Lat, double Lng);
 
@@ -133,7 +134,9 @@ public class DepoController(AppDbContext db, StockService stock, JobService jobs
             here = here?.Qty ?? 0,
             lowTotal = p.MinStock > 0 && p.TotalStock <= p.MinStock,
             lowHere = hereMin > 0 && (here?.Qty ?? 0) < hereMin,
-            levels = p.Levels.Where(l => l.Qty != 0 && l.Location != null).OrderBy(l => l.Location!.Kind == LocationKind.Arac).Select(l => new { id = l.LocationId, name = l.Location!.Name, qty = l.Qty }),
+            hereName = LocName(p.Levels.FirstOrDefault(l => l.LocationId == locationId)?.Location) ?? (await db.StockLocations.FindAsync(locationId) is { } hl ? LocName(hl) : null),
+            levels = p.Levels.Where(l => l.Qty != 0 && l.Location != null).OrderBy(l => l.Location!.Kind == LocationKind.Arac).ThenBy(l => l.Location!.Sort)
+                .Select(l => new { id = l.LocationId, name = LocName(l.Location), qty = l.Qty, vehicle = l.Location!.Kind == LocationKind.Arac }),
             recent = recent.Select(m => new
             {
                 type = Tr.Label(m.Type), qty = m.Qty, after = m.QtyAfter, location = m.Location?.Name,
@@ -142,14 +145,60 @@ public class DepoController(AppDbContext db, StockService stock, JobService jobs
         };
     }
 
+    private static string? LocName(StockLocation? l) =>
+        l is null ? null : l.Kind == LocationKind.Arac && !string.IsNullOrWhiteSpace(l.Plate) && !l.Name.Contains(l.Plate) ? $"{l.Name} ({l.Plate})" : l.Name;
+
+    /// <summary>Aynı ürünün barkodu okuyucuya göre 12 haneli (UPC-A) ya da başında 0 olan 13 haneli (EAN-13) gelebilir.</summary>
+    public static string[] BarcodeVariants(string? code)
+    {
+        var c = (code ?? "").Trim();
+        if (c.Length == 0) return [];
+        if (c.Length == 12 && c.All(char.IsAsciiDigit)) return [c, "0" + c];
+        if (c.Length == 13 && c[0] == '0' && c.All(char.IsAsciiDigit)) return [c, c[1..]];
+        return [c];
+    }
+
     [HttpGet("api/urun")]
     public async Task<IActionResult> FindProduct(string? barkod, int? id, int konum)
     {
-        var q = db.Products.Include(p => p.Levels).ThenInclude(l => l.Location).Where(p => p.IsActive);
-        var p = id is int pid ? await q.FirstOrDefaultAsync(x => x.Id == pid)
-            : string.IsNullOrWhiteSpace(barkod) ? null : await q.FirstOrDefaultAsync(x => x.Barcode == barkod.Trim());
+        var q = db.Products.Include(p => p.Levels).ThenInclude(l => l.Location);
+        var codes = BarcodeVariants(barkod);
+        var p = id is int pid ? await q.FirstOrDefaultAsync(x => x.Id == pid && x.IsActive)
+            : codes.Length == 0 ? null : await q.Where(x => x.Barcode != null && codes.Contains(x.Barcode)).OrderByDescending(x => x.IsActive).FirstOrDefaultAsync();
         if (p is null) return NotFound(new { error = "Bu barkod kayıtlı değil." });
+        // Arşivlenmiş ürün: "yeni ürün" sanılıp aynı barkodla ikinci kez açılmaya çalışılmasın
+        if (!p.IsActive) return Json(new { archived = true, id = p.Id, name = p.Name, barcode = p.Barcode, canRestore = IsOffice });
         return Json(await ProductDtoAsync(p, konum));
+    }
+
+    /// <summary>Arşivdeki ürünü yeniden kullanıma alır (yönetici / ofis).</summary>
+    [HttpPost("api/urun/{id:int}/geri-al")]
+    public async Task<IActionResult> RestoreProduct(int id)
+    {
+        if (!IsOffice) return StatusCode(403, new { error = "Arşivdeki ürünü yalnızca ofis geri alabilir." });
+        var p = await db.Products.FindAsync(id);
+        if (p is null) return NotFound(new { error = "Ürün bulunamadı." });
+        p.IsActive = true;
+        await db.SaveChangesAsync();
+        return Json(new { id = p.Id });
+    }
+
+    /// <summary>Okutulan (kayıtsız) barkodu mevcut bir ürüne bağlar: barkodu olmayan ürünler böylece okutulabilir hale gelir.</summary>
+    [HttpPost("api/urun/{id:int}/barkod")]
+    public async Task<IActionResult> LinkBarcode(int id, [FromBody] LinkBarcodeRequest req)
+    {
+        var code = req.Barcode?.Trim() ?? "";
+        if (code.Length < 3 || code.Length > 64) return BadRequest(new { error = "Geçersiz barkod." });
+        var p = await db.Products.FirstOrDefaultAsync(x => x.Id == id && x.IsActive);
+        if (p is null) return NotFound(new { error = "Ürün bulunamadı." });
+        var codes = BarcodeVariants(code);
+        var other = await db.Products.Where(x => x.Id != id && x.Barcode != null && codes.Contains(x.Barcode)).Select(x => x.Name).FirstOrDefaultAsync();
+        if (other != null) return Conflict(new { error = $"Bu barkod zaten “{other}” ürününde kayıtlı." });
+        if (!string.IsNullOrWhiteSpace(p.Barcode) && !IsOffice)
+            return StatusCode(403, new { error = $"“{p.Name}” ürününün zaten bir barkodu var ({p.Barcode}). Değiştirmek için ofise bildirin." });
+        p.Barcode = code;
+        await db.SaveChangesAsync();
+        return Json(new { id = p.Id });
     }
 
     [HttpGet("api/ara")]
@@ -157,8 +206,11 @@ public class DepoController(AppDbContext db, StockService stock, JobService jobs
     {
         if (string.IsNullOrWhiteSpace(q) || q.Trim().Length < 2) return Json(Array.Empty<object>());
         var like = $"%{q.Trim()}%";
-        return Json(await db.Products.Where(p => p.IsActive && (EF.Functions.ILike(p.Name, like) || (p.Brand != null && EF.Functions.ILike(p.Brand, like))))
-            .OrderBy(p => p.Name).Take(12).Select(p => new { id = p.Id, name = p.Name, barcode = p.Barcode, unit = p.Unit }).ToListAsync());
+        var codes = BarcodeVariants(q);
+        return Json(await db.Products.Where(p => p.IsActive && (EF.Functions.ILike(p.Name, like) || (p.Brand != null && EF.Functions.ILike(p.Brand, like))
+                || (p.Barcode != null && (codes.Contains(p.Barcode) || EF.Functions.ILike(p.Barcode, like)))))
+            .OrderBy(p => p.Name).Take(12)
+            .Select(p => new { id = p.Id, name = p.Name, barcode = p.Barcode, unit = p.Unit, brand = p.Brand, total = p.Levels.Sum(l => l.Qty) }).ToListAsync());
     }
 
     [HttpPost("api/urun")]
@@ -167,7 +219,8 @@ public class DepoController(AppDbContext db, StockService stock, JobService jobs
         var name = req.Name?.Trim() ?? "";
         var code = req.Barcode?.Trim() ?? "";
         if (name.Length < 2 || code.Length < 3 || code.Length > 64) return BadRequest(new { error = "Ürün adı ve barkod gerekli." });
-        if (await db.Products.AnyAsync(p => p.Barcode == code)) return Conflict(new { error = "Bu barkod zaten kayıtlı." });
+        var codes = BarcodeVariants(code);
+        if (await db.Products.AnyAsync(p => p.Barcode != null && codes.Contains(p.Barcode))) return Conflict(new { error = "Bu barkod zaten kayıtlı (arşivdeki bir üründe olabilir)." });
         if (req.SellPrice < 0 || req.InitialQty < 0) return BadRequest(new { error = "Değerler negatif olamaz." });
         var unit = string.IsNullOrWhiteSpace(req.Unit) ? "adet" : req.Unit.Trim();
         var p = new Product

@@ -31,7 +31,8 @@ public class StockController(AppDbContext db, StockService stock) : PanelControl
         if (!string.IsNullOrWhiteSpace(q))
         {
             var like = $"%{q.Trim()}%";
-            query = query.Where(p => p.Barcode == q.Trim() || EF.Functions.ILike(p.Name, like) || (p.Brand != null && EF.Functions.ILike(p.Brand, like)) || (p.Shelf != null && EF.Functions.ILike(p.Shelf, like)));
+            var codes = AslanElektrik.Web.Areas.Depo.Controllers.DepoController.BarcodeVariants(q);
+            query = query.Where(p => (p.Barcode != null && codes.Contains(p.Barcode)) || EF.Functions.ILike(p.Name, like) || (p.Brand != null && EF.Functions.ILike(p.Brand, like)) || (p.Shelf != null && EF.Functions.ILike(p.Shelf, like)));
         }
         if (!string.IsNullOrEmpty(kategori)) query = query.Where(p => p.Category == kategori);
         var list = await query.OrderBy(p => p.Name).ToListAsync();
@@ -224,7 +225,8 @@ public class StockController(AppDbContext db, StockService stock) : PanelControl
         if (!string.IsNullOrWhiteSpace(q))
         {
             var like = $"%{q.Trim()}%";
-            query = query.Where(p => p.Barcode == q.Trim() || EF.Functions.ILike(p.Name, like) || (p.Brand != null && EF.Functions.ILike(p.Brand, like)));
+            var codes = AslanElektrik.Web.Areas.Depo.Controllers.DepoController.BarcodeVariants(q);
+            query = query.Where(p => (p.Barcode != null && codes.Contains(p.Barcode)) || EF.Functions.ILike(p.Name, like) || (p.Brand != null && EF.Functions.ILike(p.Brand, like)));
         }
         if (!string.IsNullOrEmpty(kategori)) query = query.Where(p => p.Category == kategori);
         ViewData["Copies"] = Math.Clamp(adet, 1, 50);

@@ -19,6 +19,7 @@
     @if (job == null)
     {
         <div class="scan-mode" role="tablist">
+            <button type="button" data-mode="bak"><i class="fas fa-search"></i> Sorgula</button>
             <button type="button" data-mode="cikis"><i class="fas fa-arrow-up"></i> Çıkış</button>
             <button type="button" data-mode="giris"><i class="fas fa-arrow-down"></i> Giriş</button>
             <button type="button" data-mode="aktar"><i class="fas fa-exchange-alt"></i> Aktar</button>
@@ -47,7 +48,7 @@
     <p class="small muted scan-photo-hint">Galeriden barkodlu bir fotoğraf seçin ya da açılan menüden yeni fotoğraf çekin.</p>
     <p class="flash flash--warn" id="camNote" hidden></p>
     <form class="scan-manual" id="manualForm" autocomplete="off">
-        <input id="manualInput" inputmode="text" placeholder="Barkodu okutun veya yazıp Enter'a basın" aria-label="Barkod" enterkeyhint="search" />
+        <input id="manualInput" inputmode="text" placeholder="Barkod veya ürün adı yazıp Enter'a basın" aria-label="Barkod" enterkeyhint="search" />
         <button class="btn btn--primary" type="submit" aria-label="Ara"><i class="fas fa-search"></i></button>
     </form>
     <div id="result"></div>
@@ -71,19 +72,19 @@
         <h2 data-f="name"></h2>
         <div class="pcard__meta" data-f="meta"></div>
         <div class="pcard__stock">
-            <div data-box="here"><small>BU YERDE</small><strong data-f="here"></strong></div>
-            <div data-box="total"><small>TÜM STOK</small><strong data-f="total"></strong></div>
+            <div data-box="here"><small data-f="hereLbl">BU YERDE</small><strong data-f="here"></strong></div>
+            <div data-box="total"><small>TOPLAM · tüm depo ve araçlar</small><strong data-f="total"></strong></div>
         </div>
         <div class="pcard__warn" data-f="warn" hidden></div>
         <div class="pcard__levels" data-f="levels"></div>
-        <label class="pcard__qlabel" data-f="qlabel">Miktar</label>
-        <div class="qty">
+        <label class="pcard__qlabel" data-f="qlabel" data-act>Miktar</label>
+        <div class="qty" data-act>
             <button type="button" data-step="-1" aria-label="Azalt">−</button>
             <input data-f="qty" inputmode="decimal" value="1" aria-label="Miktar" />
             <button type="button" data-step="1" aria-label="Arttır">+</button>
         </div>
-        <input class="input" data-f="note" placeholder="Not (isteğe bağlı)" style="margin-bottom:10px" />
-        <button class="btn btn--go" type="button" data-go></button>
+        <input class="input" data-f="note" placeholder="Not (isteğe bağlı)" style="margin-bottom:10px" data-act />
+        <button class="btn btn--go" type="button" data-go data-act></button>
         <button class="btn" type="button" data-next style="width:100%;margin-top:8px"><i class="fas fa-barcode"></i> Sonraki ürünü okut</button>
         <details class="pcard__hist" data-f="histbox">
             <summary>Son hareketler</summary>

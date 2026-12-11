@@ -34,7 +34,7 @@
     else
     {
         <div class="table-wrap"><table class="table">
-            <thead><tr><th>Ürün</th>@foreach (var l in showLocs) { <th class="right" title="@l.Name">@(l.Kind == LocationKind.Arac ? (l.Plate ?? l.Name) : l.Name)</th> }<th class="right">Toplam</th><th class="right">Kritik</th><th class="right">Satış</th><th></th></tr></thead>
+            <thead><tr><th>Ürün</th>@foreach (var l in showLocs) { <th class="right" title="@(l.Kind == LocationKind.Arac ? "Araç stoğu: " + l.Name + (l.Plate != null ? " · " + l.Plate : "") : "Depo stoğu: " + l.Name)">@if (l.Kind == LocationKind.Arac) { <span><i class="fas fa-shuttle-van"></i> @l.Name</span>@if (!string.IsNullOrWhiteSpace(l.Plate)) { <small class="th-sub">@l.Plate</small> } } else { <span><i class="fas fa-warehouse"></i> @l.Name</span> }</th> }<th class="right">Toplam</th><th class="right">Kritik</th><th class="right">Satış</th><th></th></tr></thead>
             <tbody>
                 @foreach (var p in Model)
                 {

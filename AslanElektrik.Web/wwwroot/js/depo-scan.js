@@ -15,8 +15,8 @@
     const result = $("#result"), manualForm = $("#manualForm"), manualInput = $("#manualInput");
     const camBtn = $("#camBtn"), camNote = $("#camNote"), readerEl = $("#reader"), tpl = $("#tplProduct");
     const quick = $("#quick"), quickBox = $("#quickBox"), toBox = $("#toBox"), toLoc = $("#toLoc"), hint = $("#modeHint");
-    const MODES = ["cikis", "giris", "aktar", "sayim"];
-    let mode = jobId ? "is" : (MODES.includes(localStorage.getItem("ae-scan-mode")) ? localStorage.getItem("ae-scan-mode") : "cikis");
+    const MODES = ["bak", "cikis", "giris", "aktar", "sayim"];
+    let mode = jobId ? "is" : (MODES.includes(localStorage.getItem("ae-scan-mode")) ? localStorage.getItem("ae-scan-mode") : "bak");
 
     const fmt = (n) => Number(n).toLocaleString("tr-TR", { maximumFractionDigits: 3 });
     const parseNum = (v) => { const s = String(v ?? "").replace(/\s/g, "").replace(",", "."); if (s === "") return null; const n = Number(s); return Number.isFinite(n) ? n : null; };
@@ -24,6 +24,7 @@
     const LABEL = { giris: "Stoğa ekle (giriş)", cikis: "Stoktan düş (çıkış)", sayim: "Sayımı kaydet", aktar: "Aktar", is: "İşe ekle (stoktan düş)" };
     const DONE = { giris: "Stoğa eklendi", cikis: "Stoktan düşüldü", sayim: "Sayım kaydedildi", aktar: "Aktarıldı", is: "İşe eklendi" };
     const HINT = {
+        bak: "🔎 <b>Sorgula:</b> Okuttuğunuz ürünün <b>elinizde kaç tane olduğunu</b> ve hangi depoda / araçta durduğunu gösterir. Stok değişmez.",
         cikis: "📤 <b>Çıkış:</b> Depodan alınan / kullanılan malzeme. Okuttuğunuz miktar bu yerin stoğundan <b>düşer</b>.",
         giris: "📥 <b>Giriş:</b> Gelen malzeme. Okuttuğunuz miktar bu yerin stoğuna <b>eklenir</b>.",
         aktar: "🔁 <b>Aktar:</b> Malzeme bir yerden diğerine taşınır (ör. depodan araca). Toplam stok değişmez.",
@@ -36,7 +37,7 @@
         document.querySelectorAll("[data-mode]").forEach((x) => x.classList.toggle("is-active", x.dataset.mode === mode));
         if (hint) hint.innerHTML = HINT[mode] || "";
         if (toBox) toBox.hidden = mode !== "aktar";
-        quickBox.hidden = mode === "sayim";
+        quickBox.hidden = mode === "sayim" || mode === "bak";
         if (mode === "sayim") quick.checked = false;
     }
     document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
@@ -73,15 +74,60 @@
             if (res.status === 404) { beep(false); renderNotFound(barcode); return; }
             if (!res.ok) throw new Error("Sunucu hatası (" + res.status + ")");
             const p = await res.json();
+            if (p.archived) { beep(false); renderArchived(p); return; }
             beep(true);
             renderProduct(p, done);
-            if (auto && quick.checked && mode !== "sayim") move({ qty: 1 });
+            if (auto && quick.checked && mode !== "sayim" && mode !== "bak") move({ qty: 1 });
+            else if (mode === "bak") resumeSoon(2500); // sorgu: kamera kısa süre sonra sıradaki ürünü okumaya devam eder
         } catch (e) {
             result.innerHTML = "";
             beep(false);
             vpToast("Bağlantı hatası: " + e.message, "err");
             resumeSoon(1500);
         }
+    }
+
+    async function searchProducts(q) {
+        q = (q || "").trim();
+        if (q.length < 2) return [];
+        try { const r = await fetch(`/depo/api/ara?q=${encodeURIComponent(q)}`, { credentials: "same-origin" }); return r.ok ? await r.json() : []; } catch { return []; }
+    }
+    function renderPick(ul, items, onPick, actionText) {
+        ul.replaceChildren();
+        if (!items.length) { const li = document.createElement("li"); li.className = "pick__empty"; li.textContent = "Eşleşen ürün yok."; ul.appendChild(li); return; }
+        items.forEach((it) => {
+            const li = document.createElement("li"), b = document.createElement("button"); b.type = "button";
+            const t = document.createElement("strong"); t.textContent = it.name;
+            const sub = document.createElement("small"); sub.textContent = [it.barcode || "barkodsuz", it.brand, `toplam ${fmt(it.total)} ${it.unit}`].filter(Boolean).join(" · ");
+            const a = document.createElement("span"); a.className = "pick__go"; a.textContent = actionText;
+            b.append(t, sub, a); b.addEventListener("click", () => onPick(it)); li.appendChild(b); ul.appendChild(li);
+        });
+    }
+    function renderArchived(p) {
+        current = null;
+        const card = document.createElement("div"); card.className = "pcard pcard--new";
+        card.innerHTML = `<div class="pcard__new-head"><i class="fas fa-archive"></i><div><h2></h2><div class="pcard__meta mono"></div></div></div>
+            <p class="small" style="margin:0 0 10px">Bu barkod <b>arşive kaldırılmış</b> bir ürüne ait. Yeniden kullanmak için arşivden çıkarın.</p>
+            <div class="form-grid"></div>`;
+        card.querySelector("h2").textContent = p.name;
+        card.querySelector(".pcard__meta").textContent = p.barcode || "";
+        const g = card.querySelector(".form-grid");
+        if (p.canRestore) {
+            const b = document.createElement("button"); b.className = "btn btn--primary"; b.type = "button"; b.style.height = "50px";
+            b.innerHTML = '<i class="fas fa-undo"></i> Arşivden çıkar ve devam et';
+            b.addEventListener("click", async () => {
+                b.disabled = true;
+                try { await vpFetch(`/depo/api/urun/${p.id}/geri-al`, {}); vpToast("Ürün arşivden çıkarıldı"); lookup({ id: p.id }, { auto: false }); }
+                catch (e) { vpToast(e.message, "err"); b.disabled = false; }
+            });
+            g.appendChild(b);
+        } else {
+            const m = document.createElement("p"); m.className = "small muted"; m.textContent = "Arşivden çıkarmak için ofise bildirin."; g.appendChild(m);
+        }
+        const n = document.createElement("button"); n.className = "btn"; n.type = "button"; n.dataset.next = ""; n.textContent = "Vazgeç"; g.appendChild(n);
+        result.replaceChildren(card);
+        card.scrollIntoView({ behavior: "smooth", block: "start" });
+        resumeSoon(4000);
     }
 
     const CATS = ["Kablo", "Anahtar & Priz", "Sigorta & Pano", "Aydınlatma", "Boru & Kanal", "Topraklama", "Zayıf Akım", "Sarf", "Diğer"];
@@ -93,13 +139,19 @@
             <p class="small" style="margin:0 0 10px">Ürünün adını ve <b>şu an elinizde kaç tane olduğunu</b> yazıp kaydedin. Ürün stok listesine eklenir, miktar seçili yerin stoğuna girer. Bir dahaki okutmada ürün tanınır.</p>
             <div class="form-grid">
               <label class="field"><span>Ürün adı *</span><input data-f="name" class="input" maxlength="200" placeholder="ör. Viko 2'li priz" autocomplete="off"></label>
-              <label class="field span-6"><span>Kategori</span><select data-f="cat" class="input">${CATS.map((c) => `<option>${c}</option>`).join("")}</select></label>
+              <label class="field span-6"><span>Kategori</span><select data-f="cat" class="input"><option value="">— Seçin —</option>${CATS.map((c) => `<option>${c}</option>`).join("")}</select></label>
               <label class="field span-6"><span>Birim</span><select data-f="unit" class="input"><option>adet</option><option>m</option><option>paket</option><option>kutu</option><option>top</option><option>kg</option></select></label>
               <label class="field span-6"><span>Elimizdeki miktar</span><input data-f="qty" class="input" inputmode="decimal" placeholder="ör. 10"></label>
               <label class="field span-6"><span>Satış fiyatı ₺</span><input data-f="price" class="input" inputmode="decimal" placeholder="isteğe bağlı"></label>
               <button class="btn btn--primary" type="button" data-create style="height:50px"><i class="fas fa-save"></i> Ürünü kaydet ve stoğa ekle</button>
               <button class="btn" type="button" data-next>Vazgeç</button>
-            </div>`;
+            </div>
+            <details class="pcard__link">
+              <summary><i class="fas fa-link"></i> Bu ürün zaten listede mi? Barkodu mevcut ürüne bağla</summary>
+              <p class="small muted" style="margin:6px 0">Barkodsuz eklenmiş bir ürünse adını yazıp seçin; bu barkod o ürüne kaydedilir ve bundan sonra okutunca tanınır.</p>
+              <input class="input" data-f="find" placeholder="Ürün adı veya marka yazın" autocomplete="off">
+              <ul class="pick" data-f="found"></ul>
+            </details>`;
         card.querySelector(".pcard__meta").textContent = barcode;
         result.replaceChildren(card);
         card.querySelector("[data-f=name]").focus();
@@ -113,7 +165,7 @@
             const btn = card.querySelector("[data-create]"); btn.disabled = true;
             try {
                 const unit = card.querySelector("[data-f=unit]").value;
-                const r = await vpFetch("/depo/api/urun", { barcode, name, unit, category: card.querySelector("[data-f=cat]").value, sellPrice: price, initialQty: initial, locationId });
+                const r = await vpFetch("/depo/api/urun", { barcode, name, unit, category: card.querySelector("[data-f=cat]").value || null, sellPrice: price, initialQty: initial, locationId });
                 beep(true);
                 const msg = initial > 0 ? `Ürün kaydedildi · ${fmt(initial)} ${unit} stoğa eklendi` : "Ürün kaydedildi";
                 vpToast(msg);
@@ -121,6 +173,23 @@
             } catch (e) { vpToast(e.message, "err"); btn.disabled = false; }
         };
         card.querySelector("[data-create]").addEventListener("click", save);
+        const findEl = card.querySelector("[data-f=find]"), found = card.querySelector("[data-f=found]");
+        let ft = 0;
+        findEl.addEventListener("input", () => {
+            clearTimeout(ft);
+            ft = setTimeout(async () => {
+                const items = await searchProducts(findEl.value);
+                renderPick(found, items, async (it) => {
+                    const msg = it.barcode ? `“${it.name}” ürününün barkodu (${it.barcode}) ${barcode} olarak değiştirilsin mi?` : `${barcode} barkodu “${it.name}” ürününe bağlansın mı?`;
+                    if (!confirm(msg)) return;
+                    try {
+                        await vpFetch(`/depo/api/urun/${it.id}/barkod`, { barcode });
+                        beep(true); vpToast("Barkod ürüne bağlandı");
+                        lookup({ id: it.id }, { auto: false, done: { ok: true, text: "Barkod bu ürüne bağlandı. Bundan sonra okutunca tanınır." } });
+                    } catch (e) { vpToast(e.message, "err"); }
+                }, "Bu ürüne bağla");
+            }, 250);
+        });
         card.querySelectorAll("input").forEach((i) => i.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } }));
     }
 
@@ -130,6 +199,7 @@
         const f = (n) => node.querySelector(`[data-f="${n}"]`);
         f("name").textContent = p.name;
         f("meta").textContent = [p.barcode, p.brand, p.category, p.shelf ? "Raf " + p.shelf : null].filter(Boolean).join(" · ");
+        f("hereLbl").textContent = "BU YERDE" + (p.hereName ? " · " + p.hereName : "");
         f("here").textContent = `${fmt(p.here)} ${p.unit}`;
         f("total").textContent = `${fmt(p.total)} ${p.unit}`;
         if (p.here <= 0) f("here").classList.add("bad");
@@ -141,8 +211,15 @@
         else if (p.lowHere) warns.push("Bu yerdeki stok kritik seviyenin altında.");
         if (warns.length) { f("warn").hidden = false; f("warn").textContent = "⚠️ " + warns.join(" "); }
 
-        const others = (p.levels || []).filter((l) => l.id !== locationId);
-        if (others.length) f("levels").textContent = "Diğer yerlerde: " + others.map((l) => `${l.name} ${fmt(l.qty)}`).join(" · ");
+        // Ürün nerede, kaç tane: bütün depo ve araçlar
+        const lv = f("levels");
+        (p.levels || []).forEach((l) => {
+            const row = document.createElement("div"); row.className = "pcard__lv" + (l.id === locationId ? " is-here" : "");
+            const n = document.createElement("span"); n.textContent = (l.vehicle ? "🚐 " : "🏬 ") + l.name + (l.id === locationId ? " (burası)" : "");
+            const q = document.createElement("b"); q.textContent = `${fmt(l.qty)} ${p.unit}`; if (l.qty < 0) q.className = "bad";
+            row.append(n, q); lv.appendChild(row);
+        });
+        if (!(p.levels || []).length) lv.textContent = "Hiçbir depoda ya da araçta stoğu yok.";
 
         if (done) { f("done").hidden = false; f("done").className = "pcard__done " + (done.ok ? "ok" : "err"); f("done").textContent = (done.ok ? "✔ " : "✖ ") + done.text; }
 
@@ -161,8 +238,10 @@
         });
         if (!(p.recent || []).length) f("histbox").hidden = true;
 
+        if (mode === "bak") node.querySelectorAll("[data-act]").forEach((x) => x.remove()); // sorgu: yalnızca bilgi
         result.replaceChildren(node);
         const qty = result.querySelector("[data-f=qty]");
+        if (!qty) { if (!(running && mode === "bak")) result.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
         result.querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => {
             qty.value = fmtInput(Math.max(0, (parseNum(qty.value) || 0) + Number(b.dataset.step)));
         }));
@@ -239,8 +318,21 @@
         const code = manualInput.value.trim();
         if (!code) return;
         manualInput.value = "";
-        lookup({ barcode: code });
+        // Harf içeriyorsa barkod değil, ürün adıdır: eşleşen ürünler listelenir
+        if (/[^\d\s-]/.test(code) && !/^[A-Z0-9-]{4,}$/.test(code)) nameSearch(code);
+        else lookup({ barcode: code.replace(/\s+/g, "") });
     });
+    async function nameSearch(q) {
+        result.innerHTML = '<div class="card"><div class="empty">Aranıyor…</div></div>';
+        const items = await searchProducts(q);
+        const card = document.createElement("div"); card.className = "pcard";
+        const h = document.createElement("h2"); h.textContent = `“${q}” için sonuçlar`;
+        const ul = document.createElement("ul"); ul.className = "pick";
+        card.append(h, ul);
+        renderPick(ul, items, (it) => lookup({ id: it.id }, { auto: false }), "Aç");
+        result.replaceChildren(card);
+        card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
     let buf = "", lastKey = 0;
     document.addEventListener("keydown", (e) => {
         if (e.target.matches?.("input, textarea, select")) return;

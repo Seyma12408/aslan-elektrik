@@ -520,3 +520,5 @@ dialog.modal::backdrop { background: rgba(11, 21, 38, .55); backdrop-filter: blu
 .status-select--gray { --cc: #64748b; } .status-select--slate { --cc: #334e7c; } .status-select--blue { --cc: var(--blue); }
 .status-select--amber { --cc: #c27803; } .status-select--green { --cc: var(--green); } .status-select--red { --cc: var(--red); } .status-select--violet { --cc: var(--violet); }
 .status-select option { color: var(--ink); background: #fff; }
+
+.th-sub { display: block; font-weight: 500; font-size: 11px; letter-spacing: 0; text-transform: none; color: var(--muted, #8391a7); }
