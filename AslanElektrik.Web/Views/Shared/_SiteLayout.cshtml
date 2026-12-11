@@ -33,9 +33,9 @@
         <script>
             (function () {
                 try {
-                    var seen = sessionStorage.getItem('ae-intro');
+                    // Ana sayfa her açıldığında / yenilendiğinde gösterilir ("hareketi azalt" ayarı açık olanlar hariç)
                     var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-                    if (!seen && !reduce) document.documentElement.classList.add('ae-intro-on');
+                    if (!reduce) document.documentElement.classList.add('ae-intro-on');
                 } catch (e) { }
             })();
         </script>
