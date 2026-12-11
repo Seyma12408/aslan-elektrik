@@ -11,6 +11,7 @@
         <p>@(Model.Barcode is null ? "Barkod yok" : "Barkod " + Model.Barcode) · @Model.Brand @Model.Category @(Model.Shelf is null ? "" : "· Raf " + Model.Shelf)</p>
     </div>
     <div class="page-head__actions">
+        @if (Model.Barcode != null) { <a class="btn" href="/panel/stok/etiketler?id=@Model.Id&adet=6" target="_blank"><i class="fas fa-tags"></i>Etiket bas</a> }
         <a class="btn btn--dark" href="/panel/stok/urun/@Model.Id/duzenle"><i class="fas fa-pen"></i>Düzenle</a>
         <form method="post" action="/panel/stok/urun/@Model.Id/sil" class="inline-form" data-confirm="Ürün arşivlensin mi?"><button class="btn btn--danger"><i class="fas fa-archive"></i>Arşivle</button></form>
     </div>

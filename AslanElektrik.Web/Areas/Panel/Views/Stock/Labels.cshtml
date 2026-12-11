@@ -1,0 +1,81 @@
+@model List<Product>
+@{
+    Layout = null;
+    var copies = (int)ViewData["Copies"]!;
+    var without = (int)ViewData["WithoutBarcode"]!;
+}
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Barkod etiketleri</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; color: #0f1b2d; background: #eef1f6; }
+        .bar { position: sticky; top: 0; background: #0b1526; color: #fff; padding: 12px 20px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; z-index: 2; }
+        .bar h1 { font-size: 17px; margin: 0 auto 0 0; }
+        .bar a, .bar button { background: #fff; color: #0b1526; border: 0; border-radius: 8px; padding: 8px 14px; font: 600 14px inherit; text-decoration: none; cursor: pointer; }
+        .bar .primary { background: #ffc21a; }
+        .bar form { display: flex; gap: 6px; align-items: center; margin: 0; }
+        .bar input, .bar select { border: 0; border-radius: 8px; padding: 8px 10px; font: inherit; }
+        .bar input[type=number] { width: 64px; }
+        .hint { max-width: 210mm; margin: 14px auto 0; background: #fff6db; border-radius: 10px; padding: 10px 14px; }
+        .sheet { width: 210mm; margin: 16px auto; background: #fff; padding: 8mm; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; box-shadow: 0 6px 24px rgba(0,0,0,.08); }
+        .label { border: 1px dashed #c9d1dc; border-radius: 2mm; padding: 2.5mm 3mm; height: 36mm; display: flex; flex-direction: column; overflow: hidden; break-inside: avoid; }
+        .label .name { font-weight: 700; font-size: 11pt; line-height: 1.15; max-height: 2.4em; overflow: hidden; }
+        .label .meta { font-size: 8pt; color: #555; margin-top: .5mm; display: flex; justify-content: space-between; gap: 4px; }
+        .label svg { width: 100%; height: 14mm; margin-top: auto; display: block; }
+        .label .code { text-align: center; font: 9pt Consolas, monospace; letter-spacing: 1px; }
+        .empty { width: 210mm; margin: 30px auto; background: #fff; border-radius: 12px; padding: 30px; text-align: center; }
+        @@media print {
+            body { background: #fff; }
+            .bar, .hint { display: none; }
+            .sheet { margin: 0; box-shadow: none; padding: 6mm; }
+            @@page { size: A4; margin: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bar">
+        <h1>Barkod etiketleri · @Model.Count ürün</h1>
+        <form method="get">
+            <input type="search" name="q" value="@Context.Request.Query["q"]" placeholder="Ürün ara…" />
+            <label>Her üründen <input type="number" name="adet" min="1" max="50" value="@copies" /></label>
+            <button type="submit">Uygula</button>
+        </form>
+        <a href="/panel/stok">← Stok</a>
+        <button class="primary" type="button" onclick="print()">Yazdır</button>
+    </div>
+    @if (without > 0)
+    {
+        <div class="hint">
+            <form method="post" action="/panel/stok/barkod-ata" style="display:flex;gap:10px;align-items:center;justify-content:space-between;margin:0">
+                <span>⚠️ Barkodu olmayan <b>@without ürün</b> var. Onlara mağaza içi barkod verilip etiketleri basılabilir.</span>
+                <button type="submit" style="background:#0b1526;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer">Barkod ver</button>
+            </form>
+        </div>
+    }
+    @if (Model.Count == 0)
+    {
+        <div class="empty">Etiket basılacak ürün yok.</div>
+    }
+    else
+    {
+        <div class="sheet">
+            @foreach (var p in Model)
+            {
+                for (var i = 0; i < copies; i++)
+                {
+                    <div class="label">
+                        <div class="name">@p.Name</div>
+                        <div class="meta"><span>@p.Brand@(p.Shelf is null ? "" : " · Raf " + p.Shelf)</span><span>@(p.SellPrice is null ? "" : Tr.Money(p.SellPrice))</span></div>
+                        @Html.Raw(BarcodeSvg.Svg(p.Barcode!))
+                        <div class="code">@p.Barcode</div>
+                    </div>
+                }
+            }
+        </div>
+    }
+</body>
+</html>

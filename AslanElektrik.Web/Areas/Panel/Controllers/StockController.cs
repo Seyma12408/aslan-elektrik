@@ -10,10 +10,10 @@ namespace AslanElektrik.Web.Areas.Panel.Controllers;
 public record OrderLine(Product Product, StockLocation? Location, decimal Current, decimal Min, decimal Suggested);
 
 [Route("panel/stok")]
-public class StockController(AppDbContext db, StockService stock) : PanelController
+public class StockController(AppDbContext db, StockService stock, DemoData demo) : PanelController
 {
     private Task<List<StockLocation>> Locations(bool all = false) =>
-        db.StockLocations.Include(l => l.AssignedUser).Where(l => all || l.IsActive).OrderBy(l => l.Kind).ThenBy(l => l.Sort).ThenBy(l => l.Name).ToListAsync();
+        db.StockLocations.Include(l => l.AssignedUser).Where(l => all || l.IsActive).OrderBy(l => l.Kind == LocationKind.Arac).ThenBy(l => l.Sort).ThenBy(l => l.Name).ToListAsync();
 
     [HttpGet("")]
     public async Task<IActionResult> Index(string? q, string? kategori, bool kritik = false)
@@ -31,6 +31,7 @@ public class StockController(AppDbContext db, StockService stock) : PanelControl
         ViewData["Categories"] = await db.Products.Where(p => p.Category != null && p.IsActive).Select(p => p.Category!).Distinct().OrderBy(c => c).ToListAsync();
         ViewData["Q"] = q; ViewData["Category"] = kategori; ViewData["Critical"] = kritik;
         ViewData["Value"] = list.Sum(p => p.TotalStock * (p.BuyPrice ?? 0));
+        ViewData["DemoLoaded"] = await demo.IsLoadedAsync();
         ViewData["Title"] = "Stok & Malzeme";
         return View(list);
     }
@@ -151,6 +152,62 @@ public class StockController(AppDbContext db, StockService stock) : PanelControl
         await db.SaveChangesAsync();
         Success("Ürün arşivlendi (hareket geçmişi korunur).");
         return Redirect("/panel/stok");
+    }
+
+    /* ---------- Örnek veri ---------- */
+    [HttpPost("ornek-veri")]
+    public async Task<IActionResult> LoadDemo()
+    {
+        if (!IsAdmin) return Forbid();
+        var n = await demo.LoadAsync(UserId);
+        Success(n > 0 ? $"{n} örnek ürün, servis aracı ve stok hareketleri eklendi." : "Örnek veriler zaten yüklü.");
+        return Redirect("/panel/stok");
+    }
+
+    [HttpPost("ornek-veri/kaldir")]
+    public async Task<IActionResult> RemoveDemo()
+    {
+        if (!IsAdmin) return Forbid();
+        var (deleted, archived) = await demo.RemoveAsync();
+        Success($"Örnek veriler kaldırıldı: {deleted} ürün silindi" + (archived > 0 ? $", işlerde kullanılmış {archived} ürün arşivlendi." : "."));
+        return Redirect("/panel/stok");
+    }
+
+    /* ---------- Barkod etiketleri ---------- */
+    [HttpGet("etiketler")]
+    public async Task<IActionResult> Labels(string? q, string? kategori, int? id, int adet = 1)
+    {
+        var query = db.Products.Where(p => p.IsActive && p.Barcode != null);
+        if (id is int pid) query = query.Where(p => p.Id == pid);
+        if (!string.IsNullOrWhiteSpace(q))
+        {
+            var like = $"%{q.Trim()}%";
+            query = query.Where(p => p.Barcode == q.Trim() || EF.Functions.ILike(p.Name, like) || (p.Brand != null && EF.Functions.ILike(p.Brand, like)));
+        }
+        if (!string.IsNullOrEmpty(kategori)) query = query.Where(p => p.Category == kategori);
+        ViewData["Copies"] = Math.Clamp(adet, 1, 50);
+        ViewData["WithoutBarcode"] = await db.Products.CountAsync(p => p.IsActive && p.Barcode == null);
+        return View(await query.OrderBy(p => p.Category).ThenBy(p => p.Name).Take(500).ToListAsync());
+    }
+
+    /// <summary>Barkodu olmayan ürünlere mağaza içi EAN-13 barkod verir (etiket basabilmek için).</summary>
+    [HttpPost("barkod-ata")]
+    public async Task<IActionResult> AssignBarcodes()
+    {
+        var list = await db.Products.Where(p => p.IsActive && p.Barcode == null).ToListAsync();
+        var used = (await db.Products.Where(p => p.Barcode != null && p.Barcode.StartsWith("2990")).Select(p => p.Barcode!).ToListAsync()).ToHashSet();
+        foreach (var p in list)
+        {
+            for (var n = p.Id; ; n += 100_000)
+            {
+                var twelve = "2990" + n.ToString("00000000");
+                var code = twelve + BarcodeSvg.Ean13Check(twelve);
+                if (used.Add(code)) { p.Barcode = code; break; }
+            }
+        }
+        await db.SaveChangesAsync();
+        Success($"{list.Count} ürüne barkod verildi.");
+        return Redirect("/panel/stok/etiketler");
     }
 
     /* ---------- Konumlar: depo ve servis araçları ---------- */

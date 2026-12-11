@@ -200,7 +200,7 @@ public class JobsController(AppDbContext db, JobService jobs, SiteSettings setti
         var job = await jobs.Full().FirstOrDefaultAsync(j => j.Id == id);
         if (job is null) return NotFound();
         ViewData["Products"] = await db.Products.Where(p => p.IsActive).OrderBy(p => p.Name).ToListAsync();
-        ViewData["Locations"] = await db.StockLocations.Where(l => l.IsActive).OrderBy(l => l.Kind).ThenBy(l => l.Sort).ToListAsync();
+        ViewData["Locations"] = await db.StockLocations.Where(l => l.IsActive).OrderBy(l => l.Kind == LocationKind.Arac).ThenBy(l => l.Sort).ToListAsync();
         ViewData["Title"] = $"{job.No} · {job.Title}";
         return View(job);
     }

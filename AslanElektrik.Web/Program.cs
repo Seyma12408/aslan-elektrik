@@ -71,6 +71,7 @@ builder.Services.AddScoped<SiteSettings>();
 builder.Services.AddScoped<StockService>();
 builder.Services.AddScoped<Numbering>();
 builder.Services.AddScoped<JobService>();
+builder.Services.AddScoped<DemoData>();
 builder.Services.AddSingleton<FileStorage>();
 
 builder.Services.AddRateLimiter(o =>

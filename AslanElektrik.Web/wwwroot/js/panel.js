@@ -22,7 +22,7 @@
     /* Kısa bildirim */
     window.vpToast = (msg, kind = "ok") => {
         const el = document.createElement("div");
-        el.className = "flash flash--" + kind;
+        el.className = "flash vp-toast flash--" + kind;
         el.style.cssText = "position:fixed;right:20px;bottom:20px;z-index:100;max-width:420px;box-shadow:0 12px 30px rgba(0,0,0,.15)";
         el.textContent = msg;
         document.body.appendChild(el);

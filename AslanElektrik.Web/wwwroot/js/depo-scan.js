@@ -1,6 +1,9 @@
 /* Aslaneroğlu Saha & Depo — barkod ekranı
  * Telefon kamerası (html5-qrcode, destekleyen tarayıcıda yerleşik BarcodeDetector),
  * USB/Bluetooth okuyucu (klavye gibi yazar + Enter) ve elle giriş.
+ *
+ * Akış: okut → ürün kartı (bu yerde / tüm stok) → miktar → işlem → kart güncel stokla kalır.
+ * Hızlı mod: her okutmada 1 birim otomatik işlenir.
  */
 (function () {
     "use strict";
@@ -11,25 +14,41 @@
     const jobId = app.dataset.job ? +app.dataset.job : null;
     const result = $("#result"), manualForm = $("#manualForm"), manualInput = $("#manualInput");
     const camBtn = $("#camBtn"), camNote = $("#camNote"), readerEl = $("#reader"), tpl = $("#tplProduct");
-    let mode = jobId ? "is" : (localStorage.getItem("ae-scan-mode") || "cikis");
+    const quick = $("#quick"), quickBox = $("#quickBox"), toBox = $("#toBox"), toLoc = $("#toLoc"), hint = $("#modeHint");
+    const MODES = ["cikis", "giris", "aktar", "sayim"];
+    let mode = jobId ? "is" : (MODES.includes(localStorage.getItem("ae-scan-mode")) ? localStorage.getItem("ae-scan-mode") : "cikis");
 
     const fmt = (n) => Number(n).toLocaleString("tr-TR", { maximumFractionDigits: 3 });
-    const parseNum = (v) => { const n = Number(String(v).replace(/\s/g, "").replace(",", ".")); return Number.isFinite(n) ? n : null; };
+    const parseNum = (v) => { const s = String(v ?? "").replace(/\s/g, "").replace(",", "."); if (s === "") return null; const n = Number(s); return Number.isFinite(n) ? n : null; };
     const fmtInput = (n) => String(Math.round(n * 1000) / 1000).replace(".", ",");
-    const LABEL = { giris: "Giriş yap", cikis: "Çıkış yap", sayim: "Sayımı kaydet", is: "İşe ekle (stoktan düş)" };
-    const DONE = { giris: "Giriş", cikis: "Çıkış", sayim: "Sayım", is: "İşe eklendi" };
+    const LABEL = { giris: "Stoğa ekle (giriş)", cikis: "Stoktan düş (çıkış)", sayim: "Sayımı kaydet", aktar: "Aktar", is: "İşe ekle (stoktan düş)" };
+    const DONE = { giris: "Stoğa eklendi", cikis: "Stoktan düşüldü", sayim: "Sayım kaydedildi", aktar: "Aktarıldı", is: "İşe eklendi" };
+    const HINT = {
+        cikis: "📤 <b>Çıkış:</b> Depodan alınan / kullanılan malzeme. Okuttuğunuz miktar bu yerin stoğundan <b>düşer</b>.",
+        giris: "📥 <b>Giriş:</b> Gelen malzeme. Okuttuğunuz miktar bu yerin stoğuna <b>eklenir</b>.",
+        aktar: "🔁 <b>Aktar:</b> Malzeme bir yerden diğerine taşınır (ör. depodan araca). Toplam stok değişmez.",
+        sayim: "🧮 <b>Sayım:</b> Raftaki gerçek miktarı yazın; sistemdeki stok bu sayıya <b>eşitlenir</b>.",
+    };
+    const CLS = { giris: "giris", cikis: "cikis", sayim: "sayim", aktar: "aktar", is: "cikis" };
 
-    /* Mod seçimi */
-    document.querySelectorAll("[data-mode]").forEach((b) => {
-        b.classList.toggle("is-active", b.dataset.mode === mode);
-        b.addEventListener("click", () => {
-            mode = b.dataset.mode; localStorage.setItem("ae-scan-mode", mode);
-            document.querySelectorAll("[data-mode]").forEach((x) => x.classList.toggle("is-active", x === b));
-            if (current) renderProduct(current);
-        });
-    });
+    /* ---------- Mod seçimi ---------- */
+    function applyMode() {
+        document.querySelectorAll("[data-mode]").forEach((x) => x.classList.toggle("is-active", x.dataset.mode === mode));
+        if (hint) hint.innerHTML = HINT[mode] || "";
+        if (toBox) toBox.hidden = mode !== "aktar";
+        quickBox.hidden = mode === "sayim";
+        if (mode === "sayim") quick.checked = false;
+    }
+    document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
+        mode = b.dataset.mode; localStorage.setItem("ae-scan-mode", mode);
+        applyMode();
+        if (current) renderProduct(current);
+    }));
+    quick.checked = !jobId && localStorage.getItem("ae-scan-quick") === "1" && mode !== "sayim";
+    quick.addEventListener("change", () => localStorage.setItem("ae-scan-quick", quick.checked ? "1" : "0"));
+    applyMode();
 
-    /* Geri bildirim */
+    /* ---------- Geri bildirim ---------- */
     let audio;
     function beep(ok = true) {
         try {
@@ -41,66 +60,107 @@
         if (navigator.vibrate) navigator.vibrate(ok ? 60 : [80, 60, 80]);
     }
 
-    /* Ürün sorgulama */
-    let current = null;
-    async function lookup({ barcode, id }) {
+    /* ---------- Ürün sorgulama ---------- */
+    let current = null, busy = false;
+    async function lookup({ barcode, id }, { auto = true, done = null } = {}) {
         barcode = (barcode || "").trim();
         if (!barcode && !id) return;
         result.innerHTML = '<div class="card"><div class="empty">Aranıyor…</div></div>';
         const qs = id ? `id=${encodeURIComponent(id)}` : `barkod=${encodeURIComponent(barcode)}`;
         try {
             const res = await fetch(`/depo/api/urun?${qs}&konum=${locationId}`, { credentials: "same-origin" });
-            if (res.status === 401) { location.href = "/depo/giris?returnUrl=/depo/tara"; return; }
+            if (res.status === 401 || res.redirected) { location.href = "/depo/giris?returnUrl=/depo/tara"; return; }
             if (res.status === 404) { beep(false); renderNotFound(barcode); return; }
-            if (!res.ok) throw new Error("Sunucu hatası");
+            if (!res.ok) throw new Error("Sunucu hatası (" + res.status + ")");
+            const p = await res.json();
             beep(true);
-            renderProduct(await res.json());
+            renderProduct(p, done);
+            if (auto && quick.checked && mode !== "sayim") move({ qty: 1 });
         } catch (e) {
             result.innerHTML = "";
+            beep(false);
             vpToast("Bağlantı hatası: " + e.message, "err");
+            resumeSoon(1500);
         }
     }
 
+    const CATS = ["Kablo", "Anahtar & Priz", "Sigorta & Pano", "Aydınlatma", "Sarf", "Topraklama", "Diğer"];
     function renderNotFound(barcode) {
         current = null;
-        result.innerHTML = "";
         const card = document.createElement("div");
-        card.className = "pcard";
-        card.innerHTML = `<h2>Bu barkod kayıtlı değil</h2><div class="pcard__meta mono"></div>
+        card.className = "pcard pcard--new";
+        card.innerHTML = `<div class="pcard__new-head"><i class="fas fa-question-circle"></i><div><h2>Bu barkod kayıtlı değil</h2><div class="pcard__meta mono"></div></div></div>
+            <p class="small muted" style="margin:0 0 10px">Yeni ürün olarak kaydedin. Elinizdeki miktarı yazarsanız stoğa da eklenir.</p>
             <div class="form-grid">
-              <label class="field"><span>Ürün adı</span><input data-f="name" class="input" maxlength="200" placeholder="ör. Viko 2'li priz"></label>
-              <label class="field span-6"><span>Birim</span><input data-f="unit" class="input" value="adet" maxlength="20"></label>
-              <label class="field span-6"><span>Satış ₺</span><input data-f="price" class="input" inputmode="decimal"></label>
-              <button class="btn btn--primary" type="button" data-create style="height:48px">Ürünü kaydet</button>
+              <label class="field"><span>Ürün adı *</span><input data-f="name" class="input" maxlength="200" placeholder="ör. Viko 2'li priz" autocomplete="off"></label>
+              <label class="field span-6"><span>Kategori</span><select data-f="cat" class="input">${CATS.map((c) => `<option>${c}</option>`).join("")}</select></label>
+              <label class="field span-6"><span>Birim</span><select data-f="unit" class="input"><option>adet</option><option>m</option><option>paket</option><option>kutu</option><option>top</option><option>kg</option></select></label>
+              <label class="field span-6"><span>Elimdeki miktar</span><input data-f="qty" class="input" inputmode="decimal" placeholder="0"></label>
+              <label class="field span-6"><span>Satış fiyatı ₺</span><input data-f="price" class="input" inputmode="decimal" placeholder="isteğe bağlı"></label>
+              <button class="btn btn--primary" type="button" data-create style="height:50px"><i class="fas fa-save"></i> Ürünü kaydet</button>
               <button class="btn" type="button" data-next>Vazgeç</button>
             </div>`;
         card.querySelector(".pcard__meta").textContent = barcode;
-        result.appendChild(card);
+        result.replaceChildren(card);
         card.querySelector("[data-f=name]").focus();
-        card.querySelector("[data-create]").addEventListener("click", async () => {
+        card.scrollIntoView({ behavior: "smooth", block: "start" });
+        const save = async () => {
             const name = card.querySelector("[data-f=name]").value.trim();
-            if (name.length < 2) { vpToast("Ürün adını yazın", "err"); return; }
+            if (name.length < 2) { vpToast("Ürün adını yazın", "err"); card.querySelector("[data-f=name]").focus(); return; }
+            const initial = parseNum(card.querySelector("[data-f=qty]").value) || 0;
+            const price = parseNum(card.querySelector("[data-f=price]").value);
+            if (initial < 0 || (price !== null && price < 0)) { vpToast("Değerler negatif olamaz", "err"); return; }
+            const btn = card.querySelector("[data-create]"); btn.disabled = true;
             try {
-                const r = await vpFetch("/depo/api/urun", { barcode, name, unit: card.querySelector("[data-f=unit]").value, sellPrice: parseNum(card.querySelector("[data-f=price]").value) });
-                vpToast("Ürün kaydedildi");
-                lookup({ id: r.id });
-            } catch (e) { vpToast(e.message, "err"); }
-        });
+                const unit = card.querySelector("[data-f=unit]").value;
+                const r = await vpFetch("/depo/api/urun", { barcode, name, unit, category: card.querySelector("[data-f=cat]").value, sellPrice: price, initialQty: initial, locationId });
+                beep(true);
+                const msg = initial > 0 ? `Ürün kaydedildi · ${fmt(initial)} ${unit} stoğa eklendi` : "Ürün kaydedildi";
+                vpToast(msg);
+                lookup({ id: r.id }, { auto: false, done: { ok: true, text: msg } });
+            } catch (e) { vpToast(e.message, "err"); btn.disabled = false; }
+        };
+        card.querySelector("[data-create]").addEventListener("click", save);
+        card.querySelectorAll("input").forEach((i) => i.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); save(); } }));
     }
 
-    function renderProduct(p) {
+    function renderProduct(p, done = null) {
         current = p;
         const node = tpl.content.cloneNode(true);
         const f = (n) => node.querySelector(`[data-f="${n}"]`);
         f("name").textContent = p.name;
-        f("meta").textContent = [p.barcode, p.brand, p.shelf ? "Raf " + p.shelf : null].filter(Boolean).join(" · ");
+        f("meta").textContent = [p.barcode, p.brand, p.category, p.shelf ? "Raf " + p.shelf : null].filter(Boolean).join(" · ");
         f("here").textContent = `${fmt(p.here)} ${p.unit}`;
         f("total").textContent = `${fmt(p.total)} ${p.unit}`;
-        if (p.here < 0) f("here").classList.add("bad");
+        if (p.here <= 0) f("here").classList.add("bad");
+        if (p.lowTotal) f("total").classList.add("bad");
+
+        const warns = [];
+        if (p.here < 0) warns.push("Bu yerde stok eksiye düşmüş. Sayım yapılması önerilir.");
+        if (p.lowTotal) warns.push(`Tüm stok kritik seviyede (en az ${fmt(p.minStock)} ${p.unit} olmalı). Sipariş listesine düştü.`);
+        else if (p.lowHere) warns.push("Bu yerdeki stok kritik seviyenin altında.");
+        if (warns.length) { f("warn").hidden = false; f("warn").textContent = "⚠️ " + warns.join(" "); }
+
+        const others = (p.levels || []).filter((l) => l.id !== locationId);
+        if (others.length) f("levels").textContent = "Diğer yerlerde: " + others.map((l) => `${l.name} ${fmt(l.qty)}`).join(" · ");
+
+        if (done) { f("done").hidden = false; f("done").className = "pcard__done " + (done.ok ? "ok" : "err"); f("done").textContent = (done.ok ? "✔ " : "✖ ") + done.text; }
+
+        f("qlabel").textContent = mode === "sayim" ? `Rafta saydığınız miktar (${p.unit})` : `Miktar (${p.unit})`;
         if (mode === "sayim") f("qty").value = fmtInput(Math.max(0, p.here));
         const go = node.querySelector("[data-go]");
-        go.textContent = LABEL[mode];
-        go.classList.add(mode === "is" ? "cikis" : mode);
+        go.textContent = mode === "aktar" && toLoc?.selectedOptions[0] ? `${LABEL.aktar} → ${toLoc.selectedOptions[0].textContent.trim()}` : LABEL[mode];
+        go.classList.add(CLS[mode]);
+
+        const hist = f("hist");
+        (p.recent || []).forEach((m) => {
+            const li = document.createElement("li");
+            const sign = m.qty > 0 ? "+" : "";
+            li.textContent = `${m.type} ${sign}${fmt(m.qty)} · ${m.location ?? ""} · kalan ${fmt(m.after)} · ${m.user ?? ""} · ${m.ago}`;
+            hist.appendChild(li);
+        });
+        if (!(p.recent || []).length) f("histbox").hidden = true;
+
         result.replaceChildren(node);
         const qty = result.querySelector("[data-f=qty]");
         result.querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => {
@@ -108,54 +168,71 @@
         }));
         result.querySelector("[data-go]").addEventListener("click", () => move());
         qty.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); move(); } });
-        qty.select();
+        if (!("ontouchstart" in window)) qty.select();
         result.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
-    async function move(force = false) {
-        if (!current) return;
+    async function move({ qty: forced = null, force = false } = {}) {
+        if (!current || busy) return;
         const qtyEl = result.querySelector("[data-f=qty]"), noteEl = result.querySelector("[data-f=note]");
-        const qty = parseNum(qtyEl.value);
+        const qty = forced ?? parseNum(qtyEl.value);
         if (qty === null || qty < 0 || (mode !== "sayim" && qty === 0)) { vpToast("Geçerli bir miktar girin", "err"); qtyEl.focus(); return; }
-        if (mode === "sayim" && !confirm(`Bu konumdaki stok ${fmt(qty)} ${current.unit} olarak ayarlansın mı?`)) return;
+        if (mode === "sayim" && !confirm(`Bu yerdeki stok ${fmt(qty)} ${current.unit} olarak ayarlansın mı?\n(Şu an sistemde ${fmt(current.here)} görünüyor.)`)) return;
+        let to = null;
+        if (mode === "aktar") {
+            to = toLoc ? +toLoc.value : 0;
+            if (!to) { vpToast("Aktarılacak yeri seçin", "err"); return; }
+        }
         const btn = result.querySelector("[data-go]");
-        btn.disabled = true;
+        busy = true; btn.disabled = true;
+        const before = current;
         try {
             const res = await fetch("/depo/api/hareket", {
                 method: "POST", credentials: "same-origin",
                 headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": document.querySelector('meta[name="csrf"]').content },
-                body: JSON.stringify({ productId: current.id, locationId, type: mode === "is" ? "cikis" : mode, qty, note: noteEl.value, force, jobId }),
+                body: JSON.stringify({ productId: current.id, locationId, type: mode === "is" ? "cikis" : mode, qty, note: noteEl.value, force, jobId, toLocationId: to }),
             });
             const data = await res.json().catch(() => ({}));
+            busy = false;
             if (res.status === 409 && data.needsForce) {
                 btn.disabled = false;
-                if (confirm(`${data.error}\nYine de devam edilsin mi? (stok eksiye düşer)`)) return move(true);
+                if (confirm(`${data.error}\nYine de devam edilsin mi? (stok eksiye düşer)`)) return move({ qty, force: true });
                 return;
             }
             if (!res.ok) throw new Error(data.error || "İşlem başarısız");
             beep(true);
-            vpToast(`${DONE[mode]}: ${fmt(qty)} ${current.unit} · bu konumda kalan ${fmt(data.here)}`);
-            addRecent(qty, data);
-            current = data;
-            if (running) scanAgain(); else renderProduct(data);
+            const sign = mode === "giris" ? "+" : mode === "sayim" ? "=" : "−";
+            const text = mode === "sayim"
+                ? `${DONE.sayim}: ${fmt(before.here)} → ${fmt(data.here)} ${data.unit}`
+                : `${DONE[mode]}: ${sign}${fmt(qty)} ${data.unit} · bu yerde şimdi ${fmt(data.here)}`;
+            vpToast(text);
+            addRecent(qty, data, before);
+            renderProduct(data, { ok: true, text });
+            resumeSoon(1200);
         } catch (e) {
-            beep(false); vpToast(e.message, "err"); btn.disabled = false;
+            busy = false;
+            beep(false); vpToast(e.message, "err");
+            renderProduct(before, { ok: false, text: e.message });
+            resumeSoon(2500);
         }
     }
 
-    function addRecent(qty, p) {
+    function addRecent(qty, p, before) {
         const list = $("#recent");
         list.querySelector(".empty")?.remove();
         const li = document.createElement("li");
-        li.className = mode === "giris" ? "in" : mode === "sayim" ? "cnt" : "out";
-        const b = document.createElement("b"); b.textContent = (mode === "giris" ? "+" : mode === "sayim" ? "=" : "−") + fmt(qty);
+        li.className = mode === "giris" ? "in" : mode === "sayim" ? "cnt" : mode === "aktar" ? "trf" : "out";
+        const b = document.createElement("b");
+        b.textContent = (mode === "giris" ? "+" : mode === "sayim" ? "=" : "−") + fmt(mode === "sayim" ? p.here : qty);
         const d = document.createElement("div"); d.className = "list__main";
         const t = document.createElement("span"); t.className = "list__title"; t.textContent = p.name;
-        const s = document.createElement("div"); s.className = "list__sub"; s.textContent = `şimdi · kalan ${fmt(p.here)} ${p.unit}`;
+        const s = document.createElement("div"); s.className = "list__sub";
+        s.textContent = `${DONE[mode]} · kalan ${fmt(p.here)} ${p.unit} · şimdi`;
         d.append(t, s); li.append(b, d); list.prepend(li);
+        while (list.children.length > 12) list.lastElementChild.remove();
     }
 
-    /* Elle giriş / USB okuyucu */
+    /* ---------- Elle giriş / USB okuyucu ---------- */
     manualForm.addEventListener("submit", (e) => {
         e.preventDefault();
         const code = manualInput.value.trim();
@@ -169,13 +246,13 @@
         const now = performance.now();
         if (now - lastKey > 60) buf = "";
         lastKey = now;
-        if (e.key === "Enter" && buf.length >= 4) { lookup({ barcode: buf }); buf = ""; }
+        if (e.key === "Enter" && buf.length >= 4) { e.preventDefault(); lookup({ barcode: buf }); buf = ""; }
         else if (e.key.length === 1) buf += e.key;
     });
 
-    /* Kamera */
-    let scanner = null, running = false, lastCode = "", lastAt = 0;
-    function setCam(on) { camBtn.querySelector("span").textContent = on ? "Kamerayı kapat" : "Kamerayla okut"; }
+    /* ---------- Kamera ---------- */
+    let scanner = null, running = false, paused = false, lastCode = "", lastAt = 0, resumeTimer = 0;
+    function setCam(on) { camBtn.querySelector("span").textContent = on ? "Kamerayı kapat" : "Kamerayla okut"; camBtn.classList.toggle("is-on", on); }
     async function startCamera() {
         if (!window.isSecureContext) { camNote.hidden = false; camNote.textContent = "Kamera yalnızca https bağlantıda çalışır. Barkodu elle yazabilir veya USB okuyucu kullanabilirsiniz."; return; }
         if (!window.Html5Qrcode) { camNote.hidden = false; camNote.textContent = "Barkod kütüphanesi yüklenemedi, sayfayı yenileyin."; return; }
@@ -189,34 +266,42 @@
             await scanner.start({ facingMode: "environment" },
                 { fps: 12, qrbox: (w, h) => ({ width: Math.floor(w * 0.85), height: Math.floor(Math.min(h * 0.5, w * 0.45)) }) },
                 onScan, () => {});
-            running = true; setCam(true); camNote.hidden = true;
+            running = true; paused = false; setCam(true); camNote.hidden = true;
         } catch (err) {
             readerEl.hidden = true; camNote.hidden = false;
-            camNote.textContent = "Kamera açılamadı. Tarayıcıya kamera izni verin. (" + (err?.message || err) + ")";
+            camNote.textContent = "Kamera açılamadı. Tarayıcı ayarlarından bu siteye kamera izni verin. (" + (err?.message || err) + ")";
         }
     }
     async function stopCamera() {
+        clearTimeout(resumeTimer);
         if (scanner && running) { try { await scanner.stop(); } catch { /* */ } }
-        running = false; readerEl.hidden = true; setCam(false);
+        running = false; paused = false; readerEl.hidden = true; setCam(false);
     }
     function onScan(code) {
         const now = Date.now();
-        if (code === lastCode && now - lastAt < 2500) return;
+        if (busy || (code === lastCode && now - lastAt < 2500)) return;
         lastCode = code; lastAt = now;
-        try { scanner.pause(true); } catch { /* */ }
+        try { scanner.pause(true); paused = true; } catch { /* */ }
         lookup({ barcode: code });
     }
+    function resume() {
+        clearTimeout(resumeTimer);
+        if (scanner && running && paused) { try { scanner.resume(); paused = false; } catch { /* */ } }
+    }
+    /** Kamera açıksa, sonucu bir süre gösterdikten sonra okumaya devam eder (kart ekranda kalır). */
+    function resumeSoon(ms) { if (running) { clearTimeout(resumeTimer); resumeTimer = setTimeout(resume, ms); } }
     function scanAgain() {
         result.innerHTML = ""; current = null; lastCode = "";
-        if (scanner && running) { try { scanner.resume(); } catch { /* */ } readerEl.scrollIntoView({ behavior: "smooth" }); }
+        if (running) { resume(); readerEl.scrollIntoView({ behavior: "smooth" }); }
         else manualInput.focus();
     }
     camBtn.addEventListener("click", () => (running ? stopCamera() : startCamera()));
     result.addEventListener("click", (e) => { if (e.target.closest("[data-next]")) scanAgain(); });
     document.addEventListener("visibilitychange", () => { if (document.hidden && running) stopCamera(); });
+    toLoc?.addEventListener("change", () => { if (current) renderProduct(current); });
 
     /* Stok sayfasından gelen #urun=ID */
     const m = location.hash.match(/urun=(\d+)/);
-    if (m) { lookup({ id: m[1] }); history.replaceState(null, "", location.pathname + location.search); }
+    if (m) { lookup({ id: m[1] }, { auto: false }); history.replaceState(null, "", location.pathname + location.search); }
     else if (!("ontouchstart" in window)) manualInput.focus();
 })();

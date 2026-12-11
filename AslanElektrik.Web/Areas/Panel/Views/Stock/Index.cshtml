@@ -4,16 +4,35 @@
     var cats = (List<string>)ViewData["Categories"]!;
     var critical = (bool)ViewData["Critical"]!;
     var showLocs = locs.Take(6).ToList();
+    var demoLoaded = (bool)ViewData["DemoLoaded"]!;
+    var isAdmin = User.IsInRole(Roles.Yonetici);
 }
 <div class="page-head">
     <div><h1>Stok & Malzeme</h1><p>@Model.Count ürün · stok değeri (alış) @Tr.Money0((decimal)ViewData["Value"]!)</p></div>
     <div class="page-head__actions">
         <a class="btn" href="/panel/stok/csv"><i class="fas fa-file-csv"></i>CSV</a>
-        <a class="btn" href="/depo" target="_blank"><i class="fas fa-barcode"></i>Barkodla işlem</a>
+        <a class="btn" href="/panel/stok/etiketler" target="_blank"><i class="fas fa-tags"></i>Barkod etiketleri</a>
+        <a class="btn" href="/depo/tara" target="_blank"><i class="fas fa-barcode"></i>Barkodla işlem</a>
         <a class="btn btn--primary" href="/panel/stok/urun/yeni"><i class="fas fa-plus"></i>Yeni ürün</a>
     </div>
 </div>
 <partial name="_Tabs" />
+@if (isAdmin)
+{
+    <div class="flash @(demoLoaded ? "flash--warn" : "flash--info")" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <i class="fas fa-flask"></i>
+        @if (demoLoaded)
+        {
+            <span style="flex:1">Listede <b>örnek veriler</b> var (24 ürün ve “Servis Aracı (örnek)”). Gerçek ürünlere geçince kaldırın.</span>
+            <form method="post" action="/panel/stok/ornek-veri/kaldir" data-confirm="Örnek ürünler ve hareketleri kaldırılsın mı? Gerçek ürünlere dokunulmaz."><button class="btn btn--sm"><i class="fas fa-trash-alt"></i>Örnek verileri kaldır</button></form>
+        }
+        else
+        {
+            <span style="flex:1">Sistemi denemek için örnek ürünler, bir servis aracı ve stok hareketleri yükleyebilirsiniz. Sonra tek tuşla kaldırılır.</span>
+            <form method="post" action="/panel/stok/ornek-veri"><button class="btn btn--sm btn--primary"><i class="fas fa-magic"></i>Örnek veri yükle</button></form>
+        }
+    </div>
+}
 <form class="filters" method="get">
     <input class="input" type="search" name="q" value="@ViewData["Q"]" placeholder="Ürün adı, marka, raf veya barkod…" autofocus />
     <select class="select" name="kategori" data-autosubmit><option value="">Tüm kategoriler</option>@foreach (var c in cats) { <option selected="@((string?)ViewData["Category"] == c)">@c</option> }</select>

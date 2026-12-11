@@ -10,8 +10,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AslanElektrik.Web.Areas.Depo.Controllers;
 
-public record MoveApiRequest(int ProductId, int LocationId, string Type, decimal Qty, string? Note, bool Force, int? JobId);
-public record QuickProductRequest(string Barcode, string Name, string? Unit, decimal? SellPrice);
+public record MoveApiRequest(int ProductId, int LocationId, string Type, decimal Qty, string? Note, bool Force, int? JobId, int? ToLocationId);
+public record QuickProductRequest(string Barcode, string Name, string? Unit, decimal? SellPrice, string? Category, decimal? InitialQty, int? LocationId);
 public record PositionRequest(double Lat, double Lng);
 
 /// <summary>
@@ -66,7 +66,7 @@ public class DepoController(AppDbContext db, StockService stock, JobService jobs
 
     /* ---------- Ortak ---------- */
     private async Task<List<StockLocation>> LocationsAsync() =>
-        await db.StockLocations.Where(l => l.IsActive).OrderBy(l => l.Kind).ThenBy(l => l.Sort).ThenBy(l => l.Name).ToListAsync();
+        await db.StockLocations.Where(l => l.IsActive).OrderBy(l => l.Kind == LocationKind.Arac).ThenBy(l => l.Sort).ThenBy(l => l.Name).ToListAsync();
 
     /// <summary>Seçili stok yeri: çerez → kullanıcıya atanmış araç → varsayılan depo.</summary>
     private async Task<int> CurrentLocationAsync(List<StockLocation> locs)
@@ -120,13 +120,27 @@ public class DepoController(AppDbContext db, StockService stock, JobService jobs
         return View();
     }
 
-    private static object ProductDto(Product p, int locationId) => new
+    private async Task<object> ProductDtoAsync(Product p, int locationId)
     {
-        id = p.Id, name = p.Name, barcode = p.Barcode, brand = p.Brand, category = p.Category, unit = p.Unit, shelf = p.Shelf,
-        sellPrice = p.SellPrice, minStock = p.MinStock, total = p.TotalStock,
-        here = p.Levels.FirstOrDefault(l => l.LocationId == locationId)?.Qty ?? 0,
-        levels = p.Levels.Where(l => l.Qty != 0 && l.Location != null).Select(l => new { name = l.Location!.Name, qty = l.Qty }),
-    };
+        var here = p.Levels.FirstOrDefault(l => l.LocationId == locationId);
+        var hereMin = here?.MinQty ?? 0;
+        var recent = await db.StockMovements.Include(m => m.Location).Include(m => m.User)
+            .Where(m => m.ProductId == p.Id).OrderByDescending(m => m.Id).Take(4).ToListAsync();
+        return new
+        {
+            id = p.Id, name = p.Name, barcode = p.Barcode, brand = p.Brand, category = p.Category, unit = p.Unit, shelf = p.Shelf,
+            sellPrice = p.SellPrice, minStock = p.MinStock, total = p.TotalStock,
+            here = here?.Qty ?? 0,
+            lowTotal = p.MinStock > 0 && p.TotalStock <= p.MinStock,
+            lowHere = hereMin > 0 && (here?.Qty ?? 0) < hereMin,
+            levels = p.Levels.Where(l => l.Qty != 0 && l.Location != null).OrderBy(l => l.Location!.Kind == LocationKind.Arac).Select(l => new { id = l.LocationId, name = l.Location!.Name, qty = l.Qty }),
+            recent = recent.Select(m => new
+            {
+                type = Tr.Label(m.Type), qty = m.Qty, after = m.QtyAfter, location = m.Location?.Name,
+                user = m.User?.FullName ?? m.User?.UserName, ago = Tr.Ago(m.CreatedAt), note = m.Note,
+            }),
+        };
+    }
 
     [HttpGet("api/urun")]
     public async Task<IActionResult> FindProduct(string? barkod, int? id, int konum)
@@ -135,7 +149,7 @@ public class DepoController(AppDbContext db, StockService stock, JobService jobs
         var p = id is int pid ? await q.FirstOrDefaultAsync(x => x.Id == pid)
             : string.IsNullOrWhiteSpace(barkod) ? null : await q.FirstOrDefaultAsync(x => x.Barcode == barkod.Trim());
         if (p is null) return NotFound(new { error = "Bu barkod kayıtlı değil." });
-        return Json(ProductDto(p, konum));
+        return Json(await ProductDtoAsync(p, konum));
     }
 
     [HttpGet("api/ara")]
@@ -154,9 +168,23 @@ public class DepoController(AppDbContext db, StockService stock, JobService jobs
         var code = req.Barcode?.Trim() ?? "";
         if (name.Length < 2 || code.Length < 3 || code.Length > 64) return BadRequest(new { error = "Ürün adı ve barkod gerekli." });
         if (await db.Products.AnyAsync(p => p.Barcode == code)) return Conflict(new { error = "Bu barkod zaten kayıtlı." });
-        var p = new Product { Name = name.Length > 200 ? name[..200] : name, Barcode = code, Unit = string.IsNullOrWhiteSpace(req.Unit) ? "adet" : req.Unit.Trim(), SellPrice = req.SellPrice };
+        if (req.SellPrice < 0 || req.InitialQty < 0) return BadRequest(new { error = "Değerler negatif olamaz." });
+        var unit = string.IsNullOrWhiteSpace(req.Unit) ? "adet" : req.Unit.Trim();
+        var p = new Product
+        {
+            Name = name.Length > 200 ? name[..200] : name, Barcode = code, Unit = unit.Length > 20 ? unit[..20] : unit, SellPrice = req.SellPrice,
+            Category = string.IsNullOrWhiteSpace(req.Category) ? null : req.Category.Trim()[..Math.Min(100, req.Category.Trim().Length)],
+        };
+        await using var tx = await db.Database.BeginTransactionAsync();
         db.Products.Add(p);
         await db.SaveChangesAsync();
+        if (req.InitialQty > 0)
+        {
+            var loc = req.LocationId is int lid && await db.StockLocations.AnyAsync(l => l.Id == lid && l.IsActive) ? lid : await stock.DefaultLocationIdAsync();
+            await stock.ApplyAsync(p.Id, loc, MovementType.Giris, req.InitialQty.Value, UserId, "Açılış stoğu (barkodla kayıt)");
+            await db.SaveChangesAsync();
+        }
+        await tx.CommitAsync();
         return Json(new { id = p.Id });
     }
 
@@ -164,13 +192,25 @@ public class DepoController(AppDbContext db, StockService stock, JobService jobs
     [HttpPost("api/hareket")]
     public async Task<IActionResult> Move([FromBody] MoveApiRequest req)
     {
+        // Eksi stoğa yalnızca yönetici/ofis izin verebilir; teknisyen önce giriş yapmalı ya da ofise bildirmeli.
+        var force = req.Force && IsOffice;
         try
         {
+            if (req.Qty <= 0 && req.Type != "sayim") return BadRequest(new { error = "Miktar sıfırdan büyük olmalı." });
+            if (req.Qty > 1_000_000) return BadRequest(new { error = "Miktar çok büyük." });
             if (!await db.StockLocations.AnyAsync(l => l.Id == req.LocationId && l.IsActive)) return BadRequest(new { error = "Stok yeri bulunamadı." });
             if (req.JobId is int jid)
             {
                 if (await MyJobAsync(jid) is null) return NotFound(new { error = "İş bulunamadı." });
-                await jobs.AddMaterialAsync(jid, req.ProductId, req.LocationId, null, req.Qty, null, null, UserId, req.Force);
+                await jobs.AddMaterialAsync(jid, req.ProductId, req.LocationId, null, req.Qty, null, null, UserId, force);
+            }
+            else if (req.Type == "aktar")
+            {
+                if (req.ToLocationId is not int to || !await db.StockLocations.AnyAsync(l => l.Id == to && l.IsActive)) return BadRequest(new { error = "Hedef stok yerini seçin." });
+                await using var tx = await db.Database.BeginTransactionAsync();
+                await stock.TransferAsync(req.ProductId, req.LocationId, to, req.Qty, UserId, req.Note?.Trim(), force);
+                await db.SaveChangesAsync();
+                await tx.CommitAsync();
             }
             else
             {
@@ -179,18 +219,19 @@ public class DepoController(AppDbContext db, StockService stock, JobService jobs
                 if (type == MovementType.Sayim && !IsOffice && !await db.StockLocations.AnyAsync(l => l.Id == req.LocationId && l.AssignedUserId == UserId))
                     return StatusCode(403, new { error = "Sayımı yalnızca kendi aracınızda yapabilirsiniz." });
                 await using var tx = await db.Database.BeginTransactionAsync();
-                await stock.ApplyAsync(req.ProductId, req.LocationId, type.Value, req.Qty, UserId, req.Note?.Trim(), force: req.Force);
+                await stock.ApplyAsync(req.ProductId, req.LocationId, type.Value, req.Qty, UserId, req.Note?.Trim(), force: force);
                 await db.SaveChangesAsync();
                 await tx.CommitAsync();
             }
         }
-        catch (StockException ex) when (ex.NeedsForce) { return Conflict(new { error = ex.Message, needsForce = true }); }
+        catch (StockException ex) when (ex.NeedsForce && IsOffice) { return Conflict(new { error = ex.Message, needsForce = true }); }
+        catch (StockException ex) when (ex.NeedsForce) { return BadRequest(new { error = ex.Message + " Stokta yeterli yok: önce giriş yapın ya da ofise bildirin." }); }
         catch (StockException ex) { return BadRequest(new { error = ex.Message }); }
         catch (JobException ex) { return BadRequest(new { error = ex.Message }); }
         catch (DbUpdateConcurrencyException) { return Conflict(new { error = "Stok aynı anda değişti, tekrar deneyin." }); }
 
         var p = await db.Products.Include(x => x.Levels).ThenInclude(l => l.Location).FirstAsync(x => x.Id == req.ProductId);
-        return Json(ProductDto(p, req.LocationId));
+        return Json(await ProductDtoAsync(p, req.LocationId));
     }
 
     /* ---------- Stok görüntüleme ---------- */

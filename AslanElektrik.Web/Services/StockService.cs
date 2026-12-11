@@ -13,7 +13,7 @@ public class StockException(string message, bool needsForce = false) : Exception
 public class StockService(AppDbContext db)
 {
     public async Task<int> DefaultLocationIdAsync() =>
-        await db.StockLocations.Where(l => l.IsActive).OrderBy(l => l.Kind).ThenBy(l => l.Sort).ThenBy(l => l.Id).Select(l => l.Id).FirstAsync();
+        await db.StockLocations.Where(l => l.IsActive).OrderBy(l => l.Kind == LocationKind.Arac).ThenBy(l => l.Sort).ThenBy(l => l.Id).Select(l => l.Id).FirstAsync();
 
     /// <summary>
     /// Hareket uygular. Giriş/Çıkış için qty pozitif miktardır; Sayım için yeni değerdir.
@@ -60,11 +60,11 @@ public class StockService(AppDbContext db)
     }
 
     /// <summary>Bir konumdan diğerine aktarım (araç yükleme vb.).</summary>
-    public async Task TransferAsync(int productId, int fromId, int toId, decimal qty, string? userId, string? note)
+    public async Task TransferAsync(int productId, int fromId, int toId, decimal qty, string? userId, string? note, bool force = false)
     {
         if (fromId == toId) throw new StockException("Kaynak ve hedef aynı olamaz.");
         var names = await db.StockLocations.Where(l => l.Id == fromId || l.Id == toId).ToDictionaryAsync(l => l.Id, l => l.Name);
-        await ApplyAsync(productId, fromId, MovementType.Cikis, qty, userId, $"→ {names.GetValueOrDefault(toId)} {note}".Trim(), logAs: MovementType.Transfer);
+        await ApplyAsync(productId, fromId, MovementType.Cikis, qty, userId, $"→ {names.GetValueOrDefault(toId)} {note}".Trim(), force: force, logAs: MovementType.Transfer);
         await ApplyAsync(productId, toId, MovementType.Giris, qty, userId, $"← {names.GetValueOrDefault(fromId)} {note}".Trim(), logAs: MovementType.Transfer);
     }
 }
