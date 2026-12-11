@@ -42,6 +42,8 @@
         <button class="btn btn--dark scan-cam" type="button" id="camBtn"><i class="fas fa-camera"></i><span>Kamerayla okut</span></button>
         <button class="btn scan-torch" type="button" id="torchBtn" hidden aria-label="Fener" title="Fener"><i class="fas fa-lightbulb"></i></button>
     </div>
+    <label class="btn scan-photo" id="photoBtn"><i class="fas fa-image"></i><span>Fotoğraf çekerek okut</span>
+        <input type="file" id="photoInput" accept="image/*" capture="environment" hidden /></label>
     <p class="flash flash--warn" id="camNote" hidden></p>
     <form class="scan-manual" id="manualForm" autocomplete="off">
         <input id="manualInput" inputmode="text" placeholder="Barkodu okutun veya yazıp Enter'a basın" aria-label="Barkod" enterkeyhint="search" />

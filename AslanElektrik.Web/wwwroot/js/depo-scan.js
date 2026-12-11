@@ -1,5 +1,5 @@
 /* Aslaneroğlu Saha & Depo — barkod ekranı
- * Telefon kamerası (html5-qrcode, destekleyen tarayıcıda yerleşik BarcodeDetector),
+ * Telefon kamerası ve fotoğraf (BarcodeDetector: Android Chrome'da yerleşik, diğerlerinde zxing WebAssembly),
  * USB/Bluetooth okuyucu (klavye gibi yazar + Enter) ve elle giriş.
  *
  * Akış: okut → ürün kartı (bu yerde / tüm stok) → miktar → işlem → kart güncel stokla kalır.
@@ -8,6 +8,13 @@
 (function () {
     "use strict";
     const $ = (s, r = document) => r.querySelector(s);
+    // iPhone/Safari ve masaüstü Chrome'da yerleşik barkod okuyucu yok: zxing (WebAssembly) ile aynı arayüz sağlanır.
+    // Okuma motoru kendi sunucumuzdan yüklenir.
+    if (window.BarcodeDetectionAPI?.setZXingModuleOverrides) {
+        window.BarcodeDetectionAPI.setZXingModuleOverrides({
+            locateFile: (path, prefix) => path.endsWith(".wasm") ? "/lib/barcode-detector/zxing_reader.wasm" : prefix + path,
+        });
+    }
     const app = $("#scanApp");
     if (!app) return;
     const locationId = +app.dataset.location;
@@ -169,7 +176,8 @@
         result.querySelector("[data-go]").addEventListener("click", () => move());
         qty.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); move(); } });
         if (!("ontouchstart" in window)) qty.select();
-        result.scrollIntoView({ behavior: "smooth", block: "start" });
+        // Hızlı modda kamera açıkken ekran kaymaz: art arda okutmaya devam edilir, sonuç bildirimde görünür
+        if (!(running && quick.checked)) result.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
     async function move({ qty: forced = null, force = false } = {}) {
@@ -250,67 +258,93 @@
         else if (e.key.length === 1) buf += e.key;
     });
 
-    /* ---------- Kamera ---------- */
-    let scanner = null, running = false, paused = false, lastCode = "", lastAt = 0, resumeTimer = 0, torchOn = false;
+    /* ---------- Kamera ----------
+     * Kamera görüntüsünden saniyede ~7 kare alınıp BarcodeDetector'a verilir.
+     * Android Chrome'da telefonun kendi okuyucusu, iPhone / masaüstü / Firefox'ta zxing (WebAssembly) kullanılır.
+     */
+    const DET_FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "code_93", "itf", "codabar", "qr_code", "data_matrix"];
+    let detector = null;
+    async function getDetector() {
+        if (detector) return detector;
+        if (!("BarcodeDetector" in window)) return null;
+        let formats = DET_FORMATS;
+        try { const sup = await BarcodeDetector.getSupportedFormats(); formats = DET_FORMATS.filter((f) => sup.includes(f)); } catch { /* */ }
+        detector = new BarcodeDetector({ formats: formats.length ? formats : DET_FORMATS });
+        return detector;
+    }
+    let stream = null, video = null, running = false, paused = false, lastCode = "", lastSeen = 0, resumeTimer = 0, loopTimer = 0, torchOn = false, scanning = false;
+    const frame = document.createElement("canvas");
     const torchBtn = $("#torchBtn");
     function setCam(on) {
         camBtn.querySelector("span").textContent = on ? "Kamerayı kapat" : "Kamerayla okut"; camBtn.classList.toggle("is-on", on);
-        if (!on && torchBtn) { torchBtn.hidden = true; torchOn = false; }
+        if (!on && torchBtn) { torchBtn.hidden = true; torchOn = false; torchBtn.classList.remove("is-on"); }
     }
-    /** Telefonda fener (flaş) desteği varsa düğmeyi gösterir: karanlık depoda okumayı kolaylaştırır. */
-    function setupTorch() {
-        if (!torchBtn) return;
-        try {
-            const t = scanner.getRunningTrackCameraCapabilities?.().torchFeature?.();
-            if (t && t.isSupported()) {
-                torchBtn.hidden = false;
-                torchBtn.onclick = async () => { try { torchOn = !torchOn; await t.apply(torchOn); torchBtn.classList.toggle("is-on", torchOn); } catch { /* */ } };
-            }
-        } catch { /* desteklenmiyor */ }
-    }
+    function camError(text) { readerEl.hidden = true; camNote.hidden = false; camNote.textContent = text; }
     async function startCamera() {
-        if (!window.isSecureContext) { camNote.hidden = false; camNote.textContent = "Kamera yalnızca https bağlantıda çalışır. Barkodu elle yazabilir veya USB okuyucu kullanabilirsiniz."; return; }
-        if (!window.Html5Qrcode) { camNote.hidden = false; camNote.textContent = "Barkod kütüphanesi yüklenemedi, sayfayı yenileyin."; return; }
-        const F = window.Html5QrcodeSupportedFormats;
-        scanner = scanner || new window.Html5Qrcode("reader", {
-            formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.CODE_93, F.ITF, F.CODABAR, F.QR_CODE, F.DATA_MATRIX],
-            experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false,
-        });
-        readerEl.hidden = false;
-        const box = (w, h) => ({ width: Math.max(200, Math.floor(w * 0.9)), height: Math.max(120, Math.floor(Math.min(h * 0.55, w * 0.5))) });
+        if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) { camError("Kamera yalnızca https bağlantıda çalışır. Barkodu elle yazabilir veya “Fotoğraf çekerek okut” düğmesini kullanabilirsiniz."); return; }
+        const det = await getDetector().catch(() => null);
+        if (!det) { camError("Bu tarayıcıda canlı okuma desteklenmiyor. “Fotoğraf çekerek okut” düğmesini kullanın."); return; }
         try {
-            try {
-                // Yüksek çözünürlük ve sürekli odak: ince çizgili (1D) barkodlar daha kolay okunur
-                await scanner.start({ facingMode: "environment" }, {
-                    fps: 15, qrbox: box,
-                    videoConstraints: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: "continuous" }] },
-                }, onScan, () => {});
-            } catch {
-                await scanner.start({ facingMode: "environment" }, { fps: 12, qrbox: box }, onScan, () => {});
-            }
-            running = true; paused = false; setCam(true); camNote.hidden = true;
-            setupTorch();
+            stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
         } catch (err) {
-            readerEl.hidden = true; camNote.hidden = false;
-            camNote.textContent = "Kamera açılamadı. Tarayıcı ayarlarından bu siteye kamera izni verin. (" + (err?.message || err) + ")";
+            camError(err?.name === "NotAllowedError"
+                ? "Kamera izni verilmedi. Tarayıcı / telefon ayarlarından bu siteye kamera izni verip sayfayı yenileyin."
+                : "Kamera açılamadı (" + (err?.message || err) + "). “Fotoğraf çekerek okut” düğmesini deneyin.");
+            return;
         }
+        const track = stream.getVideoTracks()[0];
+        try { await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch { /* desteklenmiyor */ }
+        video = document.createElement("video");
+        video.setAttribute("playsinline", ""); video.setAttribute("autoplay", ""); video.muted = true;
+        video.srcObject = stream;
+        const guide = document.createElement("div"); guide.className = "scan-guide";
+        readerEl.replaceChildren(video, guide);
+        readerEl.hidden = false; camNote.hidden = true;
+        try { await video.play(); } catch { /* iOS: autoplay ile oynar */ }
+        running = true; paused = false; setCam(true);
+        // Fener (flaş) desteği
+        try {
+            if (torchBtn && track.getCapabilities?.().torch) {
+                torchBtn.hidden = false;
+                torchBtn.onclick = async () => { try { torchOn = !torchOn; await track.applyConstraints({ advanced: [{ torch: torchOn }] }); torchBtn.classList.toggle("is-on", torchOn); } catch { /* */ } };
+            }
+        } catch { /* */ }
+        readerEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        loop();
+    }
+    async function loop() {
+        if (!running) return;
+        if (!paused && !busy && !scanning && video.readyState >= 2 && video.videoWidth) {
+            scanning = true;
+            try {
+                // Kareyi en fazla 1280 piksel genişliğe indir (hız), barkod kırpılmasın diye tamamı taranır
+                const k = Math.min(1, 1280 / video.videoWidth);
+                frame.width = Math.round(video.videoWidth * k); frame.height = Math.round(video.videoHeight * k);
+                frame.getContext("2d", { willReadFrequently: true }).drawImage(video, 0, 0, frame.width, frame.height);
+                const found = await detector.detect(frame);
+                const code = found.find((x) => x.rawValue)?.rawValue;
+                if (code) onScan(code);
+                // Barkod kameradan çekildi: aynı ürün yeniden okutulabilir (tutulduğu sürece tekrar sayılmaz)
+                else if (lastCode && Date.now() - lastSeen > 700) lastCode = "";
+            } catch { /* kare atlanır */ }
+            scanning = false;
+        }
+        loopTimer = setTimeout(loop, 140);
     }
     async function stopCamera() {
-        clearTimeout(resumeTimer);
-        if (scanner && running) { try { await scanner.stop(); } catch { /* */ } }
-        running = false; paused = false; readerEl.hidden = true; setCam(false);
+        clearTimeout(resumeTimer); clearTimeout(loopTimer);
+        stream?.getTracks().forEach((t) => t.stop());
+        stream = null; running = false; paused = false; readerEl.hidden = true; readerEl.replaceChildren(); setCam(false);
     }
     function onScan(code) {
-        const now = Date.now();
-        if (busy || (code === lastCode && now - lastAt < 2500)) return;
-        lastCode = code; lastAt = now;
-        try { scanner.pause(true); paused = true; } catch { /* */ }
+        const same = code === lastCode;
+        lastSeen = Date.now();
+        if (busy || paused || same) return;
+        lastCode = code;
+        paused = true;
         lookup({ barcode: code });
     }
-    function resume() {
-        clearTimeout(resumeTimer);
-        if (scanner && running && paused) { try { scanner.resume(); paused = false; } catch { /* */ } }
-    }
+    function resume() { clearTimeout(resumeTimer); if (running) paused = false; }
     /** Kamera açıksa, sonucu bir süre gösterdikten sonra okumaya devam eder (kart ekranda kalır). */
     function resumeSoon(ms) { if (running) { clearTimeout(resumeTimer); resumeTimer = setTimeout(resume, ms); } }
     function scanAgain() {
@@ -319,6 +353,41 @@
         else manualInput.focus();
     }
     camBtn.addEventListener("click", () => (running ? stopCamera() : startCamera()));
+
+    /* ---------- Fotoğraftan okuma: telefonun kendi kamerası odaklayıp çeker, en sağlam yol ---------- */
+    const photoBtn = $("#photoBtn"), photoInput = $("#photoInput");
+    async function decodeImage(file) {
+        if ("BarcodeDetector" in window) {
+            const bmp = await createImageBitmap(file);
+            // Büyük fotoğrafı küçült (hız); küçük barkodlar için önce tam boyut denenir
+            const det = await getDetector();
+            const tryOn = async (src) => { const r = await det.detect(src); return r.find((x) => x.rawValue)?.rawValue || null; };
+            let code = null;
+            try { code = await tryOn(bmp); } catch { /* */ }
+            if (!code && Math.max(bmp.width, bmp.height) > 1600) {
+                const k = 1600 / Math.max(bmp.width, bmp.height), c = document.createElement("canvas");
+                c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+                c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+                try { code = await tryOn(c); } catch { /* */ }
+            }
+            if (code) return code;
+        }
+        return null;
+    }
+    photoInput?.addEventListener("change", async () => {
+        const file = photoInput.files?.[0];
+        photoInput.value = "";
+        if (!file) return;
+        if (running) await stopCamera();
+        photoBtn.classList.add("is-busy");
+        photoBtn.querySelector("span").textContent = "Okunuyor…";
+        try {
+            const code = await decodeImage(file);
+            if (code) lookup({ barcode: code });
+            else { beep(false); vpToast("Fotoğrafta barkod bulunamadı. Barkodu ortalayıp yakından, net çekin.", "err"); }
+        } catch (e) { beep(false); vpToast("Fotoğraf okunamadı: " + (e?.message || e), "err"); }
+        finally { photoBtn.classList.remove("is-busy"); photoBtn.querySelector("span").textContent = "Fotoğraf çekerek okut"; }
+    });
     result.addEventListener("click", (e) => { if (e.target.closest("[data-next]")) scanAgain(); });
     document.addEventListener("visibilitychange", () => { if (document.hidden && running) stopCamera(); });
     toLoc?.addEventListener("change", () => { if (current) renderProduct(current); });
