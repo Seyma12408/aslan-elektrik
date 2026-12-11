@@ -8,13 +8,6 @@
 (function () {
     "use strict";
     const $ = (s, r = document) => r.querySelector(s);
-    // iPhone/Safari ve masaüstü Chrome'da yerleşik barkod okuyucu yok: zxing (WebAssembly) ile aynı arayüz sağlanır.
-    // Okuma motoru kendi sunucumuzdan yüklenir.
-    if (window.BarcodeDetectionAPI?.setZXingModuleOverrides) {
-        window.BarcodeDetectionAPI.setZXingModuleOverrides({
-            locateFile: (path, prefix) => path.endsWith(".wasm") ? "/lib/barcode-detector/zxing_reader.wasm" : prefix + path,
-        });
-    }
     const app = $("#scanApp");
     if (!app) return;
     const locationId = +app.dataset.location;
@@ -258,22 +251,78 @@
         else if (e.key.length === 1) buf += e.key;
     });
 
-    /* ---------- Kamera ----------
-     * Kamera görüntüsünden saniyede ~7 kare alınıp BarcodeDetector'a verilir.
-     * Android Chrome'da telefonun kendi okuyucusu, iPhone / masaüstü / Firefox'ta zxing (WebAssembly) kullanılır.
+    /* ---------- Barkod okuma motoru ----------
+     * 1) Telefonun kendi okuyucusu (Android Chrome'da BarcodeDetector) varsa önce o denenir.
+     * 2) zxing (WebAssembly, kendi sunucumuzdan) üç farklı eşikleme yöntemiyle çalışır: soluk, çizik,
+     *    parlak ya da gölgeli etiketlerde birinin tutmaması diğerinin tutmasını engellemez.
+     * 3) Fotoğrafta çizgiler hiç çözülemezse barkodun altındaki rakamlar okunur (OCR) ve
+     *    yalnızca kontrol hanesi tutan bir EAN/UPC numarası kabul edilir — yanlış ürün açılmaz.
      */
-    const DET_FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "code_93", "itf", "codabar", "qr_code", "data_matrix"];
-    let detector = null;
-    async function getDetector() {
-        if (detector) return detector;
-        if (!("BarcodeDetector" in window)) return null;
-        let formats = DET_FORMATS;
-        try { const sup = await BarcodeDetector.getSupportedFormats(); formats = DET_FORMATS.filter((f) => sup.includes(f)); } catch { /* */ }
-        detector = new BarcodeDetector({ formats: formats.length ? formats : DET_FORMATS });
-        return detector;
+    const ZX = window.ZXingWASM;
+    ZX?.prepareZXingModule?.({
+        overrides: { locateFile: (p, pre) => p.endsWith(".wasm") ? "/lib/barcode-detector/zxing_reader.wasm" : pre + p },
+        fireImmediately: true, // motor sayfa açılırken hazırlanır: ilk okutmada bekleme olmaz
+    });
+    const ZX_FORMATS = ["EAN-13", "EAN-8", "UPC-A", "UPC-E", "Code128", "Code39", "Code93", "ITF", "Codabar", "QRCode", "DataMatrix"];
+    const BINARIZERS = ["LocalAverage", "FixedThreshold", "GlobalHistogram"];
+    // Bu türlerde kontrol hanesi yok/zayıf: kamerada iki kez üst üste aynı okununca kabul edilir
+    const WEAK = new Set(["Code39", "Code93", "ITF", "Codabar", "code_39", "code_93", "itf", "codabar"]);
+    let nativeDet = null, nativeTried = false;
+    async function getNative() {
+        if (nativeTried) return nativeDet;
+        nativeTried = true;
+        try {
+            if ("BarcodeDetector" in window) {
+                const sup = await BarcodeDetector.getSupportedFormats();
+                const want = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "code_93", "itf", "codabar", "qr_code", "data_matrix"].filter((f) => sup.includes(f));
+                if (want.length) nativeDet = new BarcodeDetector({ formats: want });
+            }
+        } catch { nativeDet = null; }
+        return nativeDet;
     }
+    async function nativeRead(src) {
+        const d = await getNative(); if (!d) return null;
+        try { const r = await d.detect(src); const x = r.find((z) => z.rawValue); return x ? { text: x.rawValue, format: x.format } : null; } catch { return null; }
+    }
+    async function zxRead(imageData, binarizer, extra) {
+        if (!ZX) return null;
+        try {
+            const r = await ZX.readBarcodes(imageData, { formats: ZX_FORMATS, tryHarder: true, binarizer, maxNumberOfSymbols: 1, ...extra });
+            const x = r.find((z) => z.isValid && z.text); return x ? { text: x.text, format: x.format } : null;
+        } catch { return null; }
+    }
+    /** Görüntüyü gri tonlayıp kontrastını açar (soluk/gölgeli/parlak etiketler için). */
+    function stretch(id) {
+        const s = id.data, n = s.length / 4, g = new Uint8ClampedArray(n), hist = new Uint32Array(256);
+        for (let i = 0; i < n; i++) { const v = (s[i * 4] * 77 + s[i * 4 + 1] * 150 + s[i * 4 + 2] * 29) >> 8; g[i] = v; hist[v]++; }
+        let lo = 0, hi = 255, acc = 0;
+        for (; lo < 255; lo++) { acc += hist[lo]; if (acc > n * 0.02) break; }
+        acc = 0; for (; hi > 0; hi--) { acc += hist[hi]; if (acc > n * 0.02) break; }
+        const k = 255 / Math.max(16, hi - lo), o = new ImageData(id.width, id.height), d = o.data;
+        for (let i = 0; i < n; i++) { const v = (g[i] - lo) * k; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+        return o;
+    }
+    function toImageData(src, sx, sy, sw, sh, maxW) {
+        const k = Math.min(1, maxW / sw), c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+        const x = c.getContext("2d", { willReadFrequently: true });
+        x.imageSmoothingQuality = "high"; x.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+        return x.getImageData(0, 0, c.width, c.height);
+    }
+    /** EAN-13 / EAN-8 / UPC-A kontrol hanesi doğru mu? */
+    function gtinOk(code) {
+        if (!/^(\d{8}|\d{12}|\d{13})$/.test(code)) return false;
+        const d = code.split("").map(Number), last = d.pop();
+        let sum = 0; d.reverse().forEach((v, i) => { sum += v * (i % 2 === 0 ? 3 : 1); });
+        return (10 - (sum % 10)) % 10 === last;
+    }
+
+    /* ---------- Kamera ----------
+     * Her karede ekrandaki çerçevenin içi tam çözünürlükte taranır (küçük barkodlar da okunur);
+     * eşikleme yöntemi kareden kareye değişir, ara sıra bütün kare de taranır.
+     */
     let stream = null, video = null, running = false, paused = false, lastCode = "", lastSeen = 0, resumeTimer = 0, loopTimer = 0, torchOn = false, scanning = false;
-    const frame = document.createElement("canvas");
+    let frameNo = 0, pending = "", slowTimer = 0, scanSince = 0, ocrBusy = false, lastOcr = 0;
     const torchBtn = $("#torchBtn");
     function setCam(on) {
         camBtn.querySelector("span").textContent = on ? "Kamerayı kapat" : "Kamerayla okut"; camBtn.classList.toggle("is-on", on);
@@ -282,8 +331,7 @@
     function camError(text) { readerEl.hidden = true; camNote.hidden = false; camNote.textContent = text; }
     async function startCamera() {
         if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) { camError("Kamera yalnızca https bağlantıda çalışır. Barkodu elle yazabilir veya “Fotoğraf seçerek okut” düğmesini kullanabilirsiniz."); return; }
-        const det = await getDetector().catch(() => null);
-        if (!det) { camError("Bu tarayıcıda canlı okuma desteklenmiyor. “Fotoğraf seçerek okut” düğmesini kullanın."); return; }
+        if (!ZX && !(await getNative())) { camError("Bu tarayıcıda canlı okuma desteklenmiyor. “Fotoğraf seçerek okut” düğmesini kullanın."); return; }
         try {
             stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
         } catch (err) {
@@ -293,46 +341,84 @@
             return;
         }
         const track = stream.getVideoTracks()[0];
-        try { await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch { /* desteklenmiyor */ }
+        const caps = track.getCapabilities?.() || {};
+        try { if (caps.focusMode?.includes("continuous")) await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch { /* */ }
+        // Telefon kameraları çok yakında netleyemez: hafif yakınlaştırma ile barkod biraz uzaktan, net okunur
+        try { if (caps.zoom && caps.zoom.max >= 1.5 && "ontouchstart" in window) await track.applyConstraints({ advanced: [{ zoom: Math.min(caps.zoom.max, 1.8) }] }); } catch { /* */ }
         video = document.createElement("video");
         video.setAttribute("playsinline", ""); video.setAttribute("autoplay", ""); video.muted = true;
         video.srcObject = stream;
         const guide = document.createElement("div"); guide.className = "scan-guide";
-        readerEl.replaceChildren(video, guide);
+        const tip = document.createElement("div"); tip.className = "scan-tip"; tip.hidden = true;
+        tip.textContent = "Okunmuyor mu? Barkodu çerçeveye yatay getirin, 15–20 cm uzaklıkta tutun, parlama varsa telefonu hafif eğin.";
+        readerEl.replaceChildren(video, guide, tip);
         readerEl.hidden = false; camNote.hidden = true;
         try { await video.play(); } catch { /* iOS: autoplay ile oynar */ }
         running = true; paused = false; setCam(true);
-        // Fener (flaş) desteği
         try {
-            if (torchBtn && track.getCapabilities?.().torch) {
+            if (torchBtn && caps.torch) {
                 torchBtn.hidden = false;
                 torchBtn.onclick = async () => { try { torchOn = !torchOn; await track.applyConstraints({ advanced: [{ torch: torchOn }] }); torchBtn.classList.toggle("is-on", torchOn); } catch { /* */ } };
             }
         } catch { /* */ }
         readerEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        scanSince = Date.now();
+        armSlowTip();
         loop();
+    }
+    function armSlowTip() {
+        clearTimeout(slowTimer);
+        const tip = readerEl.querySelector(".scan-tip"); if (tip) tip.hidden = true;
+        slowTimer = setTimeout(() => { const t = readerEl.querySelector(".scan-tip"); if (t && running && !paused) t.hidden = false; }, 6000);
+    }
+    async function readFrame() {
+        const vw = video.videoWidth, vh = video.videoHeight, n = frameNo++;
+        // 1) Telefonun kendi okuyucusu (varsa) bütün karede
+        if (nativeDet || !nativeTried) { const r = await nativeRead(video); if (r) return r; }
+        if (!ZX) return null;
+        // 2) Çerçevenin içi (ekrandaki sarı kutu ile aynı bölge, biraz pay bırakılarak), tam çözünürlük
+        const bin = BINARIZERS[n % 3];
+        if (n % 4 !== 3) {
+            const cw = vw * 0.9, ch = vh * 0.6;
+            let id = toImageData(video, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 1600);
+            if (n % 6 === 5) id = stretch(id);
+            return zxRead(id, bin);
+        }
+        // 3) Ara sıra bütün kare (barkod çerçevenin dışında tutulduysa)
+        return zxRead(toImageData(video, 0, 0, vw, vh, 1280), bin);
     }
     async function loop() {
         if (!running) return;
         if (!paused && !busy && !scanning && video.readyState >= 2 && video.videoWidth) {
             scanning = true;
             try {
-                // Kareyi en fazla 1280 piksel genişliğe indir (hız), barkod kırpılmasın diye tamamı taranır
-                const k = Math.min(1, 1280 / video.videoWidth);
-                frame.width = Math.round(video.videoWidth * k); frame.height = Math.round(video.videoHeight * k);
-                frame.getContext("2d", { willReadFrequently: true }).drawImage(video, 0, 0, frame.width, frame.height);
-                const found = await detector.detect(frame);
-                const code = found.find((x) => x.rawValue)?.rawValue;
-                if (code) onScan(code);
+                const r = await readFrame();
+                if (r && (!WEAK.has(r.format) || r.text === pending)) { pending = ""; onScan(r.text); }
+                else if (r) pending = r.text; // zayıf tür: bir sonraki karede teyit
                 // Barkod kameradan çekildi: aynı ürün yeniden okutulabilir (tutulduğu sürece tekrar sayılmaz)
                 else if (lastCode && Date.now() - lastSeen > 700) lastCode = "";
+                if (!r) camDigits();
             } catch { /* kare atlanır */ }
             scanning = false;
         }
-        loopTimer = setTimeout(loop, 140);
+        loopTimer = setTimeout(loop, 60);
+    }
+    /** Barkod 2,5 sn içinde çizgilerden okunamazsa (bulanık / yıpranmış etiket) altındaki rakamlar denenir. */
+    function camDigits() {
+        const now = Date.now();
+        if (ocrBusy || paused || busy || now - scanSince < 2500 || now - lastOcr < 1500 || !video?.videoWidth) return;
+        ocrBusy = true; lastOcr = now;
+        const c = document.createElement("canvas"); c.width = video.videoWidth; c.height = video.videoHeight;
+        c.getContext("2d").drawImage(video, 0, 0);
+        decodeDigits(c).then((code) => {
+            if (code && running && !paused && !busy) {
+                vpToast("Barkod çizgileri net değildi; numara altındaki rakamlardan okundu: " + code + ". Ürünün doğru olduğunu kontrol edin.", "ok");
+                onScan(code);
+            }
+        }).catch(() => { /* OCR yüklenemedi */ }).finally(() => { ocrBusy = false; lastOcr = Date.now(); });
     }
     async function stopCamera() {
-        clearTimeout(resumeTimer); clearTimeout(loopTimer);
+        clearTimeout(resumeTimer); clearTimeout(loopTimer); clearTimeout(slowTimer);
         stream?.getTracks().forEach((t) => t.stop());
         stream = null; running = false; paused = false; readerEl.hidden = true; readerEl.replaceChildren(); setCam(false);
     }
@@ -341,10 +427,11 @@
         lastSeen = Date.now();
         if (busy || paused || same) return;
         lastCode = code;
-        paused = true;
+        paused = true; clearTimeout(slowTimer); scanSince = Date.now();
+        const tip = readerEl.querySelector(".scan-tip"); if (tip) tip.hidden = true;
         lookup({ barcode: code });
     }
-    function resume() { clearTimeout(resumeTimer); if (running) paused = false; }
+    function resume() { clearTimeout(resumeTimer); if (running) { paused = false; scanSince = Date.now(); armSlowTip(); } }
     /** Kamera açıksa, sonucu bir süre gösterdikten sonra okumaya devam eder (kart ekranda kalır). */
     function resumeSoon(ms) { if (running) { clearTimeout(resumeTimer); resumeTimer = setTimeout(resume, ms); } }
     function scanAgain() {
@@ -354,24 +441,164 @@
     }
     camBtn.addEventListener("click", () => (running ? stopCamera() : startCamera()));
 
-    /* ---------- Fotoğraftan okuma: telefonun kendi kamerası odaklayıp çeker, en sağlam yol ---------- */
+    /* ---------- Fotoğraftan okuma ---------- */
     const photoBtn = $("#photoBtn"), photoInput = $("#photoInput");
-    async function decodeImage(file) {
-        if ("BarcodeDetector" in window) {
-            const bmp = await createImageBitmap(file);
-            // Büyük fotoğrafı küçült (hız); küçük barkodlar için önce tam boyut denenir
-            const det = await getDetector();
-            const tryOn = async (src) => { const r = await det.detect(src); return r.find((x) => x.rawValue)?.rawValue || null; };
-            let code = null;
-            try { code = await tryOn(bmp); } catch { /* */ }
-            if (!code && Math.max(bmp.width, bmp.height) > 1600) {
-                const k = 1600 / Math.max(bmp.width, bmp.height), c = document.createElement("canvas");
-                c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-                c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-                try { code = await tryOn(c); } catch { /* */ }
-            }
-            if (code) return code;
+    const photoLabel = (t) => { const s = photoBtn?.querySelector("span"); if (s) s.textContent = t; };
+    async function decodeBarcodeLines(bmp) {
+        const W = bmp.width, H = bmp.height;
+        const r0 = await nativeRead(bmp); if (r0) return r0.text;
+        if (!ZX) return null;
+        // 1) Bütün fotoğraf, makul boyutta (çoğu fotoğraf burada okunur)
+        const full = toImageData(bmp, 0, 0, W, H, 1600);
+        { const r = await zxRead(full, "LocalAverage"); if (r) return r.text; }
+        // 2) Barkodun bulunduğu bölge kırpılıp büyütülür; üç eşikleme yöntemi, düz ve kontrastı açılmış
+        const box = locateBarcode(bmp);
+        if (box) {
+            const mx = box.w * 0.15, my = box.h * 0.25;
+            const x0 = Math.max(0, box.x - mx), y0 = Math.max(0, box.y - my);
+            const cw = Math.min(W - x0, box.w + 2 * mx), ch = Math.min(H - y0, box.h + 2 * my);
+            const k = Math.min(3, 1400 / Math.max(cw, 1));
+            const c = document.createElement("canvas"); c.width = Math.round(cw * k); c.height = Math.round(ch * k);
+            const cx = c.getContext("2d", { willReadFrequently: true }); cx.imageSmoothingQuality = "high"; cx.drawImage(bmp, x0, y0, cw, ch, 0, 0, c.width, c.height);
+            const id = cx.getImageData(0, 0, c.width, c.height), st = stretch(id);
+            for (const im of [id, st]) for (const b of BINARIZERS) { const r = await zxRead(im, b); if (r) return r.text; }
         }
+        // 3) Bütün fotoğraf, diğer eşikleme yöntemleri
+        for (const b of ["FixedThreshold", "GlobalHistogram"]) { const r = await zxRead(full, b); if (r) return r.text; }
+        return null;
+    }
+    /* Çizgiler okunamazsa: barkodun altındaki rakamlar (OCR). Motor yalnızca gerektiğinde, bir kez yüklenir. */
+    let ocrWorker = null;
+    function loadScript(src) { return new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => no(new Error("yüklenemedi")); document.head.appendChild(s); }); }
+    async function getOcr() {
+        if (ocrWorker) return ocrWorker;
+        if (!window.Tesseract) await loadScript("/lib/tesseract/tesseract.min.js");
+        ocrWorker = await Tesseract.createWorker("eng", 1, {
+            workerPath: "/lib/tesseract/worker.min.js", corePath: "/lib/tesseract/core", langPath: "/lib/tesseract/lang", gzip: true,
+        });
+        await ocrWorker.setParameters({ tessedit_char_whitelist: "0123456789 " });
+        return ocrWorker;
+    }
+    /** Fotoğrafta barkodun yerini bulur: dikey çizgi yoğunluğunun en fazla olduğu bölge. */
+    function locateBarcode(src) {
+        const W = src.width, H = src.height, k = Math.min(1, 720 / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k);
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(src, 0, 0, w, h);
+        const d = x.getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
+        for (let i = 0; i < w * h; i++) g[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+        const B = 8, bw = Math.floor(w / B), bh = Math.floor(h / B), found = [];
+        if (bw < 3 || bh < 3) return null;
+        for (const vertical of [false, true]) {
+            const m = new Float32Array(bw * bh);
+            for (let y = 1; y < h - 1; y++) for (let xx = 1; xx < w - 1; xx++) {
+                const i = y * w + xx, gx = Math.abs(g[i + 1] - g[i - 1]), gy = Math.abs(g[i + w] - g[i - w]);
+                const s = vertical ? gy - gx : gx - gy; if (s <= 0) continue;
+                const bx = (xx / B) | 0, by = (y / B) | 0; if (bx < bw && by < bh) m[by * bw + bx] += s;
+            }
+            const [rx, ry] = vertical ? [1, 2] : [2, 1];
+            let best = -1, bi = 0;
+            for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+                let s = 0;
+                for (let dy = -ry; dy <= ry; dy++) for (let dx = -rx; dx <= rx; dx++) { const yy = by + dy, xx = bx + dx; if (yy >= 0 && yy < bh && xx >= 0 && xx < bw) s += m[yy * bw + xx]; }
+                if (s > best) { best = s; bi = by * bw + bx; }
+            }
+            const thr = m[bi] * 0.3, seen = new Uint8Array(bw * bh), st = [bi]; seen[bi] = 1;
+            let x0 = bw, x1 = 0, y0 = bh, y1 = 0;
+            while (st.length) {
+                const i = st.pop(), bx = i % bw, by = (i / bw) | 0;
+                x0 = Math.min(x0, bx); x1 = Math.max(x1, bx); y0 = Math.min(y0, by); y1 = Math.max(y1, by);
+                for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                    const xx = bx + dx, yy = by + dy, j = yy * bw + xx;
+                    if (xx >= 0 && xx < bw && yy >= 0 && yy < bh && !seen[j] && m[j] > thr) { seen[j] = 1; st.push(j); }
+                }
+            }
+            found.push({ vertical, score: best, x: x0 * B / k, y: y0 * B / k, w: (x1 - x0 + 1) * B / k, h: (y1 - y0 + 1) * B / k });
+        }
+        return found.sort((a, b) => b.score - a.score)[0];
+    }
+    function rotated(src, deg) {
+        const c = document.createElement("canvas"), q = deg % 180 !== 0;
+        c.width = q ? src.height : src.width; c.height = q ? src.width : src.height;
+        const x = c.getContext("2d"); x.translate(c.width / 2, c.height / 2); x.rotate(deg * Math.PI / 180); x.drawImage(src, -src.width / 2, -src.height / 2);
+        return c;
+    }
+    /** OCR çıktısından EAN-13 / UPC-A numarası. Rakamların arasına karışan koruma çizgileri yalnızca
+     *  barkod düzeninde bulunabilecekleri yerlerden atılır, sonuç kontrol hanesiyle doğrulanır.
+     *  Çizgi "1" okunduysa güçlü, başka bir rakam okunduysa zayıf aday sayılır (teyit gerekir). */
+    function findGtin(text) {
+        const LAYOUT = { 13: [1, 7, 13], 12: [1, 6, 11, 12] }; // koruma çizgisinin girebileceği yerler
+        let best = null, bestScore = 99, many = false;
+        for (const line of text.split(/\n+/)) {
+            const D = line.replace(/[^0-9]/g, "");
+            if (D.length < 12 || D.length > 17) continue;
+            for (const L of [13, 12]) {
+                const slots = LAYOUT[L];
+                for (let start = 0; start + L <= D.length; start++) {
+                    for (let mask = 0; mask < (1 << slots.length); mask++) {
+                        const extra = slots.filter((_, i) => mask & (1 << i));
+                        if (start + L + extra.length > D.length) continue;
+                        let code = "", p = start, weak = 0;
+                        for (let i = 0; i <= L; i++) {
+                            if (extra.includes(i)) { if (D[p] !== "1") weak++; p++; }
+                            if (i < L) code += D[p++];
+                        }
+                        if (code.length !== L || !gtinOk(code)) continue;
+                        // En az artık rakam bırakan, en az "zayıf" çizgi varsayan aday seçilir
+                        const score = (D.length - (L + extra.length)) * 2 + weak + (L === 12 ? 0.5 : 0);
+                        const val = L === 12 ? "0" + code : code;
+                        if (score < bestScore - 1e-9) { best = { code: val, weak: weak > 0 }; bestScore = score; many = false; }
+                        else if (Math.abs(score - bestScore) < 1e-9 && val !== best.code) many = true;
+                    }
+                }
+            }
+        }
+        return many ? null : best; // aynı ölçüde iki farklı numara: emin değiliz
+    }
+    async function decodeDigits(bmp) {
+        let src = bmp, box = locateBarcode(src);
+        if (!box) return null;
+        if (box.vertical) { src = rotated(bmp, 90); box = locateBarcode(src); if (!box) return null; }
+        const w = await getOcr();
+        const seen = new Map();
+        // Rakam satırı çoğunlukla çizgilerin altında; bulunamazsa fotoğraf ters çekilmiş olabilir (180°)
+        for (const flip of [0, 180]) {
+            const s = flip ? rotated(src, 180) : src;
+            const b = flip ? { ...box, x: s.width - box.x - box.w, y: s.height - box.y - box.h } : box;
+            let digitsSeen = false;
+            // Çizgi boyu her üründe farklı: birkaç yükseklikten kırpılır
+            for (const [top, hh] of [[0.7, 0.55], [0.55, 0.45], [0.82, 0.5], [0.45, 0.35]]) {
+                const cx = b.x - b.w * 0.12, cy = b.y + b.h * top, cw = b.w * 1.24, ch = b.h * hh;
+                const k = Math.min(110 / ch, 1400 / cw), c = document.createElement("canvas");
+                c.width = Math.max(1, Math.round(cw * k)); c.height = Math.max(1, Math.round(ch * k));
+                const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+                x.imageSmoothingQuality = "high"; x.drawImage(s, cx, cy, cw, ch, 0, 0, c.width, c.height);
+                for (const psm of ["7", "6"]) {
+                    await w.setParameters({ tessedit_pageseg_mode: psm });
+                    const { data } = await w.recognize(c);
+                    const text = data.text || "";
+                    const many = text.split(/\n+/).some((l) => l.replace(/[^0-9]/g, "").length >= 8);
+                    digitsSeen ||= many;
+                    const hit = findGtin(text);
+                    if (hit) {
+                        const e = seen.get(hit.code) || { n: 0, strong: false };
+                        e.n++; e.strong ||= !hit.weak; seen.set(hit.code, e);
+                        if (e.n >= 2) return hit.code; // iki okumada aynı numara: güvenilir
+                    }
+                    if (!many) break; // bu kırpımda rakam satırı yok: ikinci yöntemle uğraşma
+                }
+            }
+            if (digitsSeen) break; // rakamlar bu yönde vardı: ters çevirmeye gerek yok
+        }
+        // Tek okuma: yalnızca çelişen başka numara yoksa ve koruma çizgileri net okunduysa kabul edilir
+        if (seen.size === 1) { const [code, e] = [...seen.entries()][0]; if (e.strong) return code; }
+        return null;
+    }
+    async function decodeImage(file) {
+        const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => createImageBitmap(file));
+        const code = await decodeBarcodeLines(bmp);
+        if (code) return { code };
+        photoLabel("Rakamlar okunuyor…");
+        try { const d = await decodeDigits(bmp); if (d) return { code: d, ocr: true }; } catch { /* OCR yüklenemedi */ }
         return null;
     }
     photoInput?.addEventListener("change", async () => {
@@ -380,13 +607,16 @@
         if (!file) return;
         if (running) await stopCamera();
         photoBtn.classList.add("is-busy");
-        photoBtn.querySelector("span").textContent = "Okunuyor…";
+        photoLabel("Okunuyor…");
         try {
-            const code = await decodeImage(file);
-            if (code) lookup({ barcode: code });
-            else { beep(false); vpToast("Fotoğrafta barkod bulunamadı. Barkodun net ve tamamen göründüğü bir fotoğraf seçin.", "err"); }
+            const r = await decodeImage(file);
+            if (r) {
+                if (r.ocr) vpToast("Barkod çizgileri net değildi; numara altındaki rakamlardan okundu: " + r.code + ". Ürünün doğru olduğunu kontrol edin.", "ok");
+                lookup({ barcode: r.code });
+            }
+            else { beep(false); vpToast("Fotoğrafta barkod bulunamadı. Barkoda yaklaşıp netleşmesini bekleyin, rakamlar da görünecek şekilde yeniden çekin.", "err"); }
         } catch (e) { beep(false); vpToast("Fotoğraf okunamadı: " + (e?.message || e), "err"); }
-        finally { photoBtn.classList.remove("is-busy"); photoBtn.querySelector("span").textContent = "Fotoğraf seçerek okut"; }
+        finally { photoBtn.classList.remove("is-busy"); photoLabel("Fotoğraf seçerek okut"); }
     });
     result.addEventListener("click", (e) => { if (e.target.closest("[data-next]")) scanAgain(); });
     document.addEventListener("visibilitychange", () => { if (document.hidden && running) stopCamera(); });
