@@ -10,15 +10,15 @@ namespace AslanElektrik.Web.Areas.Panel.Controllers;
 public record OrderLine(Product Product, StockLocation? Location, decimal Current, decimal Min, decimal Suggested);
 
 [Route("panel/stok")]
-public class StockController(AppDbContext db, StockService stock, DemoData demo) : PanelController
+public class StockController(AppDbContext db, StockService stock) : PanelController
 {
     private Task<List<StockLocation>> Locations(bool all = false) =>
         db.StockLocations.Include(l => l.AssignedUser).Where(l => all || l.IsActive).OrderBy(l => l.Kind == LocationKind.Arac).ThenBy(l => l.Sort).ThenBy(l => l.Name).ToListAsync();
 
     [HttpGet("")]
-    public async Task<IActionResult> Index(string? q, string? kategori, bool kritik = false)
+    public async Task<IActionResult> Index(string? q, string? kategori, bool kritik = false, bool arsiv = false)
     {
-        var query = db.Products.Include(p => p.Levels).Where(p => p.IsActive);
+        var query = db.Products.Include(p => p.Levels).Where(p => p.IsActive != arsiv);
         if (!string.IsNullOrWhiteSpace(q))
         {
             var like = $"%{q.Trim()}%";
@@ -29,11 +29,33 @@ public class StockController(AppDbContext db, StockService stock, DemoData demo)
         if (kritik) list = list.Where(p => p.MinStock > 0 && p.TotalStock <= p.MinStock).ToList();
         ViewData["Locations"] = await Locations();
         ViewData["Categories"] = await db.Products.Where(p => p.Category != null && p.IsActive).Select(p => p.Category!).Distinct().OrderBy(c => c).ToListAsync();
-        ViewData["Q"] = q; ViewData["Category"] = kategori; ViewData["Critical"] = kritik;
+        ViewData["Q"] = q; ViewData["Category"] = kategori; ViewData["Critical"] = kritik; ViewData["Archive"] = arsiv;
+        ViewData["ArchivedCount"] = await db.Products.CountAsync(p => !p.IsActive);
         ViewData["Value"] = list.Sum(p => p.TotalStock * (p.BuyPrice ?? 0));
-        ViewData["DemoLoaded"] = await demo.IsLoadedAsync();
         ViewData["Title"] = "Stok & Malzeme";
         return View(list);
+    }
+
+    /// <summary>Panelden barkodla stok giriş / çıkış / sayım / aktarma (USB okuyucu veya kamera).</summary>
+    [HttpGet("barkod")]
+    public async Task<IActionResult> Scan(int? konum)
+    {
+        var locs = await Locations();
+        if (locs.Count == 0) { Error("Önce bir stok yeri tanımlayın."); return Redirect("/panel/stok/konumlar"); }
+        int loc;
+        if (konum is int k && locs.Any(l => l.Id == k))
+        {
+            loc = k;
+            Response.Cookies.Append("ae_loc", k.ToString(), new CookieOptions { MaxAge = TimeSpan.FromDays(180), HttpOnly = true, SameSite = SameSiteMode.Lax, Secure = Request.IsHttps });
+        }
+        else loc = int.TryParse(Request.Cookies["ae_loc"], out var c) && locs.Any(l => l.Id == c) ? c : locs[0].Id;
+        ViewData["Locations"] = locs;
+        ViewData["LocationId"] = loc;
+        ViewData["Recent"] = await db.StockMovements.Include(m => m.Product).Include(m => m.Location)
+            .OrderByDescending(m => m.Id).Take(10).ToListAsync();
+        ViewData["RecentTitle"] = "Son stok hareketleri";
+        ViewData["Title"] = "Barkodla stok";
+        return View();
     }
 
     [HttpGet("urun/yeni")]
@@ -143,33 +165,44 @@ public class StockController(AppDbContext db, StockService stock, DemoData demo)
         return Redirect($"/panel/stok/urun/{id}");
     }
 
-    [HttpPost("urun/{id:int}/sil")]
+    /// <summary>Arşivle: listeden kalkar, hareket geçmişi ve işlerdeki kayıtlar korunur. Geri alınabilir.</summary>
+    [HttpPost("urun/{id:int}/arsivle")]
     public async Task<IActionResult> Archive(int id)
     {
         var p = await db.Products.FindAsync(id);
         if (p is null) return NotFound();
         p.IsActive = false;
         await db.SaveChangesAsync();
-        Success("Ürün arşivlendi (hareket geçmişi korunur).");
+        Success($"“{p.Name}” arşivlendi. Stok listesinde “Arşiv” bölümünden geri alabilirsiniz.");
         return Redirect("/panel/stok");
     }
 
-    /* ---------- Örnek veri ---------- */
-    [HttpPost("ornek-veri")]
-    public async Task<IActionResult> LoadDemo()
+    [HttpPost("urun/{id:int}/geri-al")]
+    public async Task<IActionResult> Restore(int id)
     {
-        if (!IsAdmin) return Forbid();
-        var n = await demo.LoadAsync(UserId);
-        Success(n > 0 ? $"{n} örnek ürün, servis aracı ve stok hareketleri eklendi." : "Örnek veriler zaten yüklü.");
-        return Redirect("/panel/stok");
+        var p = await db.Products.FindAsync(id);
+        if (p is null) return NotFound();
+        p.IsActive = true;
+        await db.SaveChangesAsync();
+        Success($"“{p.Name}” arşivden çıkarıldı.");
+        return Redirect($"/panel/stok/urun/{id}");
     }
 
-    [HttpPost("ornek-veri/kaldir")]
-    public async Task<IActionResult> RemoveDemo()
+    /// <summary>Kalıcı silme: ürün, stok seviyeleri ve hareket geçmişi silinir. İş emirlerindeki malzeme satırları adıyla kalır.</summary>
+    [HttpPost("urun/{id:int}/sil")]
+    public async Task<IActionResult> Delete(int id)
     {
-        if (!IsAdmin) return Forbid();
-        var (deleted, archived) = await demo.RemoveAsync();
-        Success($"Örnek veriler kaldırıldı: {deleted} ürün silindi" + (archived > 0 ? $", işlerde kullanılmış {archived} ürün arşivlendi." : "."));
+        var p = await db.Products.FindAsync(id);
+        if (p is null) return NotFound();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.StockMovements.Where(m => m.ProductId == id).ExecuteDeleteAsync();
+        await db.StockLevels.Where(l => l.ProductId == id).ExecuteDeleteAsync();
+        await db.JobMaterials.Where(m => m.ProductId == id).ExecuteUpdateAsync(x => x.SetProperty(m => m.ProductId, (int?)null));
+        await db.QuoteItems.Where(i => i.ProductId == id).ExecuteUpdateAsync(x => x.SetProperty(i => i.ProductId, (int?)null));
+        db.Products.Remove(p);
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+        Success($"“{p.Name}” kalıcı olarak silindi.");
         return Redirect("/panel/stok");
     }
 
@@ -240,6 +273,31 @@ public class StockController(AppDbContext db, StockService stock, DemoData demo)
         }
         await db.SaveChangesAsync();
         Success("Stok yeri kaydedildi.");
+        return Redirect("/panel/stok/konumlar");
+    }
+
+    [HttpPost("konumlar/{id:int}/sil")]
+    public async Task<IActionResult> DeleteLocation(int id)
+    {
+        var l = await db.StockLocations.FindAsync(id);
+        if (l is null) return NotFound();
+        if (!await db.StockLocations.AnyAsync(x => x.IsActive && x.Id != id)) { Error("En az bir etkin stok yeri kalmalı."); return Redirect("/panel/stok/konumlar"); }
+        if (await db.StockLevels.AnyAsync(x => x.LocationId == id && x.Qty != 0))
+        {
+            Error($"“{l.Name}” içinde hâlâ malzeme var. Önce malzemeyi başka bir yere aktarın ya da sayımla sıfırlayın.");
+            return Redirect("/panel/stok/konumlar");
+        }
+        if (await db.StockMovements.AnyAsync(m => m.LocationId == id))
+        {
+            l.IsActive = false;
+            await db.SaveChangesAsync();
+            Success($"“{l.Name}” geçmiş hareketleri olduğu için silinmedi, pasif yapıldı (listelerde görünmez).");
+            return Redirect("/panel/stok/konumlar");
+        }
+        await db.StockLevels.Where(x => x.LocationId == id).ExecuteDeleteAsync();
+        db.StockLocations.Remove(l);
+        await db.SaveChangesAsync();
+        Success($"“{l.Name}” silindi.");
         return Redirect("/panel/stok/konumlar");
     }
 

@@ -9,6 +9,8 @@
     var plotW = W - padL - 8; var plotH = H - padT - padB;
     var bw = Model.Count == 0 ? 0 : plotW / Model.Count;
     var maxIdx = Model.FindIndex(p => p.Value == max && max > 0);
+    // SVG koordinatları her zaman nokta ondalıkla yazılmalı (tr-TR virgül SVG'yi bozar)
+    string F(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
     string K(decimal v) => v >= 1000 ? (v / 1000m).ToString("0.#", Tr.Culture) + " B" : v.ToString("0", Tr.Culture);
 }
 <div class="chart">
@@ -16,8 +18,8 @@
         @for (var t = 0m; t <= top; t += step)
         {
             var y = padT + plotH - (double)(t / top) * plotH;
-            <line class="gridline" x1="@padL" x2="@(W - 8)" y1="@y" y2="@y" />
-            @:<text class="axis-label" x="@(padL - 8)" y="@(y + 4)" text-anchor="end">@K(t)</text>
+            <line class="gridline" x1="@padL" x2="@(W - 8)" y1="@F(y)" y2="@F(y)" />
+            @:<text class="axis-label" x="@(padL - 8)" y="@F(y + 4)" text-anchor="end">@K(t)</text>
         }
         @for (var i = 0; i < Model.Count; i++)
         {
@@ -28,16 +30,17 @@
             var y = padT + plotH - h;
             var r = Math.Min(4, h);
             <g data-tip="@p.Long|@Tr.Money0(p.Value)">
-                <rect class="hit" x="@(padL + i * bw)" y="@padT" width="@bw" height="@plotH" />
+                <rect class="hit" x="@F(padL + i * bw)" y="@padT" width="@F(bw)" height="@plotH" />
                 @if (h > 0)
                 {
-                    <path class="mark @(p.Current ? "mark--current" : "")" d="M@(x),@(padT + plotH) V@(y + r) Q@(x),@(y) @(x + r),@(y) H@(x + w - r) Q@(x + w),@(y) @(x + w),@(y + r) V@(padT + plotH) Z" />
+                    var d = $"M{F(x)},{padT + plotH} V{F(y + r)} Q{F(x)},{F(y)} {F(x + r)},{F(y)} H{F(x + w - r)} Q{F(x + w)},{F(y)} {F(x + w)},{F(y + r)} V{padT + plotH} Z";
+                    <path class="mark @(p.Current ? "mark--current" : "")" d="@d" />
                 }
                 @if (p.Current || i == maxIdx)
                 {
-                    @:<text class="value-label" x="@(x + w / 2)" y="@(y - 6)" text-anchor="middle">@Tr.Money0(p.Value)</text>
+                    @:<text class="value-label" x="@F(x + w / 2)" y="@F(y - 6)" text-anchor="middle">@Tr.Money0(p.Value)</text>
                 }
-                <text class="axis-label" x="@(x + w / 2)" y="@(H - 6)" text-anchor="middle">@p.Label</text>
+                <text class="axis-label" x="@F(x + w / 2)" y="@(H - 6)" text-anchor="middle">@p.Label</text>
             </g>
         }
     </svg>

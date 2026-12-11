@@ -4,7 +4,8 @@
     var status = ViewData["Status"] as RequestStatus?;
     var pager = ((int, int))ViewData["Pager"]!;
 }
-<div class="page-head"><div><h1>Talepler</h1><p>Web sitesindeki formdan gelen teklif ve servis talepleri</p></div></div>
+<div class="page-head"><div><h1>Talepler</h1><p>Web sitesindeki formdan gelen ve telefonla alınan teklif / servis talepleri</p></div>
+    <div class="page-head__actions"><button class="btn btn--primary" data-dialog="#reqDlg"><i class="fas fa-plus"></i>Yeni talep</button></div></div>
 <div class="filters">
     <div class="seg">
         <a class="@(status == null ? "is-active" : "")" href="/panel/talepler">Açık</a>
@@ -34,7 +35,9 @@
                         <td class="nowrap small">@Tr.Ago(r.CreatedAt)</td>
                         <td><span class="chip chip--@Tr.Css(r.Status)">@Tr.Label(r.Status)</span></td>
                         <td class="actions"><a class="btn btn--sm btn--icon" href="@Tr.TelHref(r.Phone)" title="Ara"><i class="fas fa-phone"></i></a>
-                            <a class="btn btn--sm btn--icon btn--wa" target="_blank" rel="noopener" href="https://wa.me/@Tr.WhatsAppNumber(r.Phone)" title="WhatsApp"><i class="fab fa-whatsapp"></i></a></td>
+                            <a class="btn btn--sm btn--icon btn--wa" target="_blank" rel="noopener" href="https://wa.me/@Tr.WhatsAppNumber(r.Phone)" title="WhatsApp"><i class="fab fa-whatsapp"></i></a>
+                            <a class="btn btn--sm btn--icon" href="/panel/talepler/@r.Id" title="Aç / düzenle"><i class="fas fa-pen"></i></a>
+                            <form method="post" action="/panel/talepler/@r.Id/sil" class="inline-form" data-confirm="Talep silinsin mi?"><button class="btn btn--sm btn--ghost btn--icon" title="Sil" aria-label="Sil"><i class="fas fa-trash"></i></button></form></td>
                     </tr>
                 }
             </tbody>
@@ -42,3 +45,5 @@
         <partial name="_Pager" model="pager" />
     }
 </div>
+
+<partial name="_RequestDialog" model="new ContactRequest()" />

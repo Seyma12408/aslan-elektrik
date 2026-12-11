@@ -7,13 +7,22 @@
 <div class="page-head">
     <div>
         <div class="crumbs"><a href="/panel/stok">Stok</a> / @Model.Name</div>
-        <div class="job-head"><h1>@Model.Name</h1>@if (low) { <span class="chip chip--red">Kritik stok</span> }</div>
+        <div class="job-head"><h1>@Model.Name</h1>@if (!Model.IsActive) { <span class="chip chip--gray">Arşivde</span> }@if (low) { <span class="chip chip--red">Kritik stok</span> }</div>
         <p>@(Model.Barcode is null ? "Barkod yok" : "Barkod " + Model.Barcode) · @Model.Brand @Model.Category @(Model.Shelf is null ? "" : "· Raf " + Model.Shelf)</p>
     </div>
     <div class="page-head__actions">
         @if (Model.Barcode != null) { <a class="btn" href="/panel/stok/etiketler?id=@Model.Id&adet=6" target="_blank"><i class="fas fa-tags"></i>Etiket bas</a> }
         <a class="btn btn--dark" href="/panel/stok/urun/@Model.Id/duzenle"><i class="fas fa-pen"></i>Düzenle</a>
-        <form method="post" action="/panel/stok/urun/@Model.Id/sil" class="inline-form" data-confirm="Ürün arşivlensin mi?"><button class="btn btn--danger"><i class="fas fa-archive"></i>Arşivle</button></form>
+        <a class="btn" href="/panel/stok/barkod#urun=@Model.Id"><i class="fas fa-barcode"></i>Stok ekle / çıkar</a>
+        @if (Model.IsActive)
+        {
+            <form method="post" action="/panel/stok/urun/@Model.Id/arsivle" class="inline-form" data-confirm="Ürün arşivlensin mi? Listeden kalkar, geçmişi korunur; istediğinizde geri alabilirsiniz."><button class="btn"><i class="fas fa-archive"></i>Arşivle</button></form>
+        }
+        else
+        {
+            <form method="post" action="/panel/stok/urun/@Model.Id/geri-al" class="inline-form"><button class="btn btn--green"><i class="fas fa-undo"></i>Arşivden çıkar</button></form>
+        }
+        <form method="post" action="/panel/stok/urun/@Model.Id/sil" class="inline-form" data-confirm="“@Model.Name” KALICI olarak silinsin mi? Stok miktarları ve hareket geçmişi de silinir. Bu işlem geri alınamaz."><button class="btn btn--danger"><i class="fas fa-trash"></i>Sil</button></form>
     </div>
 </div>
 <partial name="_Tabs" />

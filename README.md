@@ -27,6 +27,7 @@ dotnet run --launch-profile http        # http://localhost:5080
 
 - Veritabanı tabloları ilk açılışta migration'larla kendiliğinden oluşur.
 - `admin` kullanıcısı da ilk açılışta oluşturulur.
+- İlk açılışta bir kez **örnek veriler** eklenir: müşteri, iş emri, teklif, talep, ölçüm, ürün ve stok hareketleri. Adlarında “(örnek)” yazar. Panelin üstündeki uyarıdan ya da *Web Sitesi → Ayarlar* sayfasından tek tuşla kaldırılır; bir kez kaldırılınca tekrar eklenmez. Hiç eklenmesin isterseniz `Seed:DemoData=false` ayarını verin.
 - `depo.` alt alan adını yerelde denemek için doğrudan `http://localhost:5080/depo` adresini kullanın.
 
 > `_tema/` klasöründeki lisanslı Envato temasının asıl paketi repoya konmaz. Sitenin kullandığı dosyalar `wwwroot/tema` altındadır.

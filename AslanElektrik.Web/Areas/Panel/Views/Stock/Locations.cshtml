@@ -21,7 +21,10 @@
                     <dt>Sorumlu</dt><dd>@(l.AssignedUser?.DisplayName ?? "—")</dd>
                     <dt>Ürün çeşidi</dt><dd>@counts.GetValueOrDefault(l.Id)</dd>
                 </dl>
-                <a class="small" href="/panel/stok/hareketler?konum=@l.Id">Hareketleri gör →</a>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                    <a class="small" href="/panel/stok/hareketler?konum=@l.Id">Hareketleri gör →</a>
+                    <form method="post" action="/panel/stok/konumlar/@l.Id/sil" class="inline-form" data-confirm="“@l.Name” silinsin mi? Geçmiş hareketi varsa silinmez, pasif yapılır."><button class="btn btn--sm btn--ghost"><i class="fas fa-trash"></i>Sil</button></form>
+                </div>
             </div>
         </div>
     }

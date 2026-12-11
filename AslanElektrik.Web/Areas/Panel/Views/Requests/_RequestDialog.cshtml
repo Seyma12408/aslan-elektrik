@@ -1,0 +1,16 @@
+@model ContactRequest
+@{ var services = (List<string>)ViewData["Services"]!; var isNew = Model.Id == 0; }
+<dialog class="modal" id="reqDlg">
+    <div class="modal__head"><h3>@(isNew ? "Yeni talep (telefon / elden)" : "Talebi düzenle")</h3><button type="button" data-close aria-label="Kapat">×</button></div>
+    <form method="post" action="/panel/talepler/kaydet" class="modal__body form-grid">
+        @if (!isNew) { <input type="hidden" name="id" value="@Model.Id" /> }
+        <label class="field span-6"><span>Ad soyad *</span><input name="name" required maxlength="100" value="@Model.Name" /></label>
+        <label class="field span-6"><span>Telefon *</span><input name="phone" required maxlength="30" inputmode="tel" value="@Model.Phone" /></label>
+        <label class="field span-6"><span>E-posta</span><input name="email" type="email" maxlength="120" value="@Model.Email" /></label>
+        <label class="field span-6"><span>Hizmet</span><input name="serviceName" maxlength="150" list="reqServices" value="@Model.ServiceName" /></label>
+        <datalist id="reqServices">@foreach (var s in services) { <option value="@s"></option> }</datalist>
+        <label class="field"><span>Mesaj / not</span><textarea name="message" rows="4" maxlength="3000">@Model.Message</textarea></label>
+        <label class="check"><input type="checkbox" name="isUrgent" value="true" checked="@Model.IsUrgent" /><input type="hidden" name="isUrgent" value="false" /> Acil</label>
+        <div class="form-actions"><button type="button" class="btn" data-close>Vazgeç</button><button class="btn btn--primary">Kaydet</button></div>
+    </form>
+</dialog>

@@ -1,5 +1,6 @@
 @inject AslanElektrik.Web.Data.AppDbContext Db
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Xsrf
+@inject AslanElektrik.Web.Services.DemoData Demo
 @using Microsoft.EntityFrameworkCore
 @{
     var path = Context.Request.Path.Value ?? "/panel";
@@ -11,6 +12,7 @@
     string Active(string prefix, bool exact = false) =>
         (exact ? path.TrimEnd('/') == prefix : path == prefix || path.StartsWith(prefix + "/")) ? "is-active" : "";
     var title = ViewData["Title"] as string ?? "Panel";
+    var demoLoaded = isAdmin && await Demo.IsLoadedAsync();
 }
 <!DOCTYPE html>
 <html lang="tr">
@@ -45,7 +47,8 @@
             <div class="vp-nav__group">Ticari</div>
             <a class="@Active("/panel/teklifler")" href="/panel/teklifler"><i class="fas fa-file-invoice"></i>Teklif & Fatura</a>
             <a class="@Active("/panel/musteriler")" href="/panel/musteriler"><i class="fas fa-address-card"></i>Müşteriler</a>
-            <a class="@Active("/panel/stok")" href="/panel/stok"><i class="fas fa-boxes"></i>Stok & Malzeme</a>
+            <a class="@(Active("/panel/stok") == "" || path.StartsWith("/panel/stok/barkod") ? "" : "is-active")" href="/panel/stok"><i class="fas fa-boxes"></i>Stok & Malzeme</a>
+            <a class="@Active("/panel/stok/barkod")" href="/panel/stok/barkod"><i class="fas fa-barcode"></i>Barkod Okut</a>
 
             <div class="vp-nav__group">Kontrol</div>
             <a class="@Active("/panel/uyum")" href="/panel/uyum"><i class="fas fa-hard-hat"></i>Güvenlik & Uyum</a>
@@ -97,6 +100,13 @@
         </header>
 
         <main class="vp-content">
+            @if (demoLoaded)
+            {
+                <div class="flash flash--warn demo-bar"><i class="fas fa-flask"></i>
+                    <span><b>Örnek veriler açık.</b> Adında “(örnek)” geçen müşteri, iş, teklif, talep, ürün ve araç kayıtları deneme içindir. Gerçek kullanıma geçince tek tuşla kaldırın; sizin eklediğiniz kayıtlara dokunulmaz.</span>
+                    <form method="post" action="/panel/ornek-veri/kaldir" data-confirm="Tüm örnek veriler (müşteri, iş, teklif, talep, ölçüm, ürün, stok hareketi, örnek araç) silinsin mi? Sizin eklediğiniz kayıtlar silinmez."><button class="btn btn--sm"><i class="fas fa-trash-alt"></i>Örnek verileri kaldır</button></form>
+                </div>
+            }
             @if (TempData["Success"] is string ok)
             {
                 <div class="flash flash--ok" role="status"><i class="fas fa-check-circle"></i>@ok<button type="button" data-dismiss aria-label="Kapat">×</button></div>

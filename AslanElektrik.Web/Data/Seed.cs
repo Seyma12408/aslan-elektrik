@@ -78,5 +78,12 @@ public static class Seed
                 db.SiteServices.Add(new SiteService { Title = title, Slug = Tr.Slugify(title), Icon = icon, Summary = summary, Body = summary, Sort = i++ });
             await db.SaveChangesAsync();
         }
+
+        // Paneli denemek için örnek veriler: yalnızca ilk kurulumda bir kez (sonra panelden kaldırılabilir)
+        if (config.GetValue("Seed:DemoData", true))
+        {
+            var adminId = (await users.GetUsersInRoleAsync(Roles.Yonetici)).OrderBy(u => u.CreatedAt).Select(u => u.Id).FirstOrDefault();
+            await sp.GetRequiredService<DemoData>().SeedOnceAsync(adminId, log);
+        }
     }
 }

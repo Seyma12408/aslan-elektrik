@@ -69,3 +69,13 @@
 </div>
 <div class="form-actions" style="margin-top:16px"><button class="btn btn--primary"><i class="fas fa-save"></i>Ayarları kaydet</button></div>
 </form>
+<div class="card" style="margin-top:18px">
+    <div class="card__head"><h2><i class="fas fa-flask"></i>Örnek veriler</h2></div>
+    <div class="card__body">
+        <p class="small muted" style="margin-top:0">Paneli denemek için her bölüme örnek kayıtlar (müşteri, iş emri, teklif, talep, ölçüm, ürün, stok hareketi ve örnek servis aracı) eklenir. Adlarında “(örnek)” yazar; sizin kayıtlarınıza dokunmadan tek tuşla kaldırılır. Web sitesinde ziyaretçilere görünen bölümlere (yorumlar, projeler) örnek eklenmez.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <form method="post" action="/panel/ornek-veri"><button class="btn"><i class="fas fa-magic"></i>Örnek verileri yükle</button></form>
+            <form method="post" action="/panel/ornek-veri/kaldir" data-confirm="Tüm örnek veriler silinsin mi? Sizin eklediğiniz kayıtlar silinmez."><button class="btn btn--danger"><i class="fas fa-trash-alt"></i>Örnek verileri kaldır</button></form>
+        </div>
+    </div>
+</div>

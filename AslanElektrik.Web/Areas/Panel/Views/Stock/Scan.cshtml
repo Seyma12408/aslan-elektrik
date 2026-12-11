@@ -1,0 +1,31 @@
+@section Head { <link rel="stylesheet" href="/css/depo.css" asp-append-version="true" /> }
+<div class="page-head">
+    <div><div class="crumbs"><a href="/panel/stok">Stok</a> / Barkod</div><h1>Barkodla stok ekle / çıkar</h1>
+        <p>USB barkod okuyucuyla okutun, barkodu yazın ya da kamerayı açın. Her işlem anında stoğa ve hareket geçmişine işlenir.</p></div>
+    <div class="page-head__actions">
+        <a class="btn" href="/panel/stok/hareketler"><i class="fas fa-history"></i>Tüm hareketler</a>
+        <a class="btn" href="/panel/stok/etiketler" target="_blank"><i class="fas fa-tags"></i>Etiket bas</a>
+    </div>
+</div>
+<partial name="_Tabs" />
+<div class="scan-panel">
+    <partial name="~/Views/Shared/_ScanApp.cshtml" />
+    <aside class="card scan-help">
+        <div class="card__head"><h2><i class="fas fa-info-circle"></i>Nasıl çalışır?</h2></div>
+        <div class="card__body small">
+            <ol>
+                <li><b>Yeri seçin:</b> malzeme depoda mı, araçta mı?</li>
+                <li><b>İşlemi seçin:</b> <span class="chip chip--green">Giriş</span> gelen malzeme, <span class="chip chip--red">Çıkış</span> kullanılan / satılan, <span class="chip chip--violet">Aktar</span> depodan araca, <span class="chip chip--blue">Sayım</span> raftaki gerçek miktarı eşitle.</li>
+                <li><b>Barkodu okutun.</b> Ekranda “bu yerde kaç tane var / toplam kaç tane var” görünür.</li>
+                <li><b>Miktarı yazıp</b> renkli düğmeye basın. Yeni miktar hemen gösterilir.</li>
+            </ol>
+            <p><b>Barkod kayıtlı değilse</b> aynı ekranda ürün adını ve elinizdeki miktarı yazıp kaydedersiniz; ürün stok listesine eklenir.</p>
+            <p><b>Hızlı mod:</b> her okutma 1 adet işlenir; çok sayıda ürünü art arda okutmak için.</p>
+            <p class="muted">Barkodu olmayan malzemelere “Etiket bas” ile barkod etiketi yazdırabilirsiniz.</p>
+        </div>
+    </aside>
+</div>
+@section Scripts {
+<script src="/lib/html5-qrcode/html5-qrcode.min.js"></script>
+<script src="/js/depo-scan.js" asp-append-version="true"></script>
+}

@@ -73,7 +73,11 @@ body.dp { background: var(--bg); padding-bottom: calc(76px + env(safe-area-inset
 .scan-cam.is-on { background: #7f1d1d; border-color: #7f1d1d; }
 #reader { border-radius: 16px; overflow: hidden; background: #000; margin-bottom: 12px; }
 #reader video { border-radius: 16px; }
-.scan-cam { width: 100%; height: 56px; border-radius: 14px; font-size: 16px; margin-bottom: 10px; }
+.scan-cambar { display: flex; gap: 8px; margin-bottom: 10px; }
+.scan-cam { flex: 1; width: 100%; height: 56px; border-radius: 14px; font-size: 16px; }
+.scan-torch { width: 56px; height: 56px; border-radius: 14px; font-size: 18px; flex-shrink: 0; }
+.scan-torch[hidden] { display: none; }
+.scan-torch.is-on { background: var(--accent); border-color: var(--accent); }
 .scan-manual { display: flex; gap: 8px; margin-bottom: 14px; }
 .scan-manual input { flex: 1; height: 46px; border-radius: 12px; border: 1px solid var(--line); padding: 0 14px; font-family: var(--mono); font-size: 16px; }
 .scan-manual button { height: 46px; }
@@ -116,9 +120,16 @@ body.dp { background: var(--bg); padding-bottom: calc(76px + env(safe-area-inset
 .recent .cnt b { background: #dbeafe; color: #1e40af; }
 .recent .trf b { background: #ede9fe; color: #5b21b6; }
 /* Bildirim: alt menünün üstünde, tam genişlik */
-.vp-toast { left: 12px !important; right: 12px !important; bottom: calc(84px + env(safe-area-inset-bottom)) !important; max-width: none !important; font-weight: 600; }
+body.dp .vp-toast { left: 12px !important; right: 12px !important; bottom: calc(84px + env(safe-area-inset-bottom)) !important; max-width: none !important; font-weight: 600; }
 .job-banner { background: #fff7e0; border: 1px solid #fde68a; color: #78350f; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 13.5px; }
 @media (min-width: 900px) { .dp-nav { left: 50%; transform: translateX(-50%); max-width: 720px; border-radius: 18px 18px 0 0; } }
 
 /* Kaydırınca kart üst başlığın altında kalmasın */
 #result, #reader { scroll-margin-top: calc(72px + env(safe-area-inset-top)); }
+
+/* Panel içindeki barkod ekranı */
+.scan-panel { display: grid; gap: 18px; align-items: start; }
+.scan-panel #scanApp { max-width: 720px; width: 100%; }
+.scan-help ol { padding-left: 18px; margin: 0 0 10px; }
+.scan-help li { margin-bottom: 6px; }
+@media (min-width: 1100px) { .scan-panel { grid-template-columns: minmax(0, 720px) minmax(260px, 1fr); } .scan-help { position: sticky; top: 84px; } }

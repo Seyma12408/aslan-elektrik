@@ -30,18 +30,20 @@ public class ComplianceController(AppDbContext db, FileStorage files) : PanelCon
     }
 
     [HttpPost("olcum")]
-    public async Task<IActionResult> AddMeasurement(int? customerId, MeasurementType type, decimal value, string? point, DateOnly? measuredAt, DateOnly? nextDue, string? note)
+    public async Task<IActionResult> AddMeasurement(int? id, int? customerId, MeasurementType type, decimal value, string? point, DateOnly? measuredAt, DateOnly? nextDue, string? note)
     {
-        if (value < 0) { Error("Değer negatif olamaz."); return Redirect("/panel/uyum"); }
-        var m = new Measurement
-        {
-            CustomerId = customerId, Type = type, Value = value, Point = point?.Trim(), MeasuredAt = measuredAt ?? Tr.Today,
-            NextDue = nextDue ?? (measuredAt ?? Tr.Today).AddYears(1), Note = note?.Trim(), MeasuredById = UserId,
-        };
-        db.Measurements.Add(m);
+        if (value < 0) { Error("Değer negatif olamaz."); return BackTo("/panel/uyum"); }
+        Measurement? m;
+        if (id is int mid) { m = await db.Measurements.FindAsync(mid); if (m is null) return NotFound(); }
+        else { m = new Measurement { MeasuredById = UserId }; db.Measurements.Add(m); }
+        if (customerId != null && !await db.Customers.AnyAsync(c => c.Id == customerId)) customerId = null;
+        m.CustomerId = customerId; m.Type = type; m.Value = value; m.Point = point?.Trim();
+        m.MeasuredAt = measuredAt ?? Tr.Today;
+        m.NextDue = nextDue ?? m.MeasuredAt.AddYears(1);
+        m.Note = note?.Trim();
         await db.SaveChangesAsync();
-        if (m.IsOk) Success("Ölçüm kaydedildi."); else Error($"Ölçüm kaydedildi — SINIR DIŞI ({MeasurementRules.Limit(type)}).");
-        return Redirect("/panel/uyum");
+        if (m.IsOk) Success(id is null ? "Ölçüm kaydedildi." : "Ölçüm güncellendi."); else Error($"Ölçüm kaydedildi — SINIR DIŞI ({MeasurementRules.Limit(type)}).");
+        return BackTo("/panel/uyum");
     }
 
     [HttpPost("olcum/{id:int}/sil")]
@@ -62,7 +64,7 @@ public class ComplianceController(AppDbContext db, FileStorage files) : PanelCon
     }
 
     [HttpPost("belgeler"), RequestSizeLimit(12_000_000)]
-    public async Task<IActionResult> AddDocument(string userId, string name, string? documentNo, DateOnly? issuedAt, DateOnly? expiresAt, IFormFile? file)
+    public async Task<IActionResult> AddDocument(int? id, string userId, string name, string? documentNo, DateOnly? issuedAt, DateOnly? expiresAt, IFormFile? file)
     {
         if (string.IsNullOrWhiteSpace(name) || !await db.Users.AnyAsync(u => u.Id == userId)) { Error("Personel ve belge adı gerekli."); return Redirect("/panel/uyum/belgeler"); }
         string? path = null;
@@ -71,9 +73,13 @@ public class ComplianceController(AppDbContext db, FileStorage files) : PanelCon
             path = await files.SaveDocumentAsync(file, $"{FileStorage.PrivateFolder}/belgeler");
             if (path is null) { Error("Dosya yüklenemedi (PDF veya görsel, en fazla 10 MB)."); return Redirect("/panel/uyum/belgeler"); }
         }
-        db.StaffDocuments.Add(new StaffDocument { UserId = userId, Name = name.Trim(), DocumentNo = documentNo?.Trim(), IssuedAt = issuedAt, ExpiresAt = expiresAt, FilePath = path });
+        StaffDocument? d;
+        if (id is int did) { d = await db.StaffDocuments.FindAsync(did); if (d is null) return NotFound(); }
+        else { d = new StaffDocument(); db.StaffDocuments.Add(d); }
+        d.UserId = userId; d.Name = name.Trim(); d.DocumentNo = documentNo?.Trim(); d.IssuedAt = issuedAt; d.ExpiresAt = expiresAt;
+        if (path != null) { files.Delete(d.FilePath); d.FilePath = path; }
         await db.SaveChangesAsync();
-        Success("Belge eklendi.");
+        Success(id is null ? "Belge eklendi." : "Belge güncellendi.");
         return Redirect("/panel/uyum/belgeler");
     }
 

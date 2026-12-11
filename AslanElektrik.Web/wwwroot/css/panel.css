@@ -508,3 +508,7 @@ dialog.modal::backdrop { background: rgba(11, 21, 38, .55); backdrop-filter: blu
     .dl { grid-template-columns: 1fr; gap: 2px 0; }
     .dl dd { margin-bottom: 8px; }
 }
+
+.demo-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.demo-bar > span { flex: 1; min-width: 240px; }
+.demo-bar form { margin: 0; }

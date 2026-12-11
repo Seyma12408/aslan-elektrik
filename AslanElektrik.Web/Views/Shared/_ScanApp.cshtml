@@ -1,0 +1,90 @@
+@{
+    var locs = (List<StockLocation>)ViewData["Locations"]!;
+    var loc = (int)ViewData["LocationId"]!;
+    var job = ViewData["Job"] as Job;
+    var recent = (List<StockMovement>)ViewData["Recent"]!;
+    var recentTitle = ViewData["RecentTitle"] as string ?? "Son işlemlerim";
+    string Icon(StockLocation l) => l.Kind == LocationKind.Arac ? "🚐" : "🏬";
+}
+<div id="scanApp" data-location="@loc" data-job="@job?.Id">
+    @if (job != null)
+    {
+        <div class="job-banner"><i class="fas fa-clipboard-list"></i> <strong>@job.No · @job.Title</strong><br />Okuttuğunuz ürünler seçili yerden düşülüp bu işe malzeme olarak eklenir.</div>
+    }
+    <form method="get" class="scan-loc">
+        @if (job != null) { <input type="hidden" name="is" value="@job.Id" /> }
+        <label class="scan-loc__label">İşlem yapılan yer</label>
+        <select name="konum" data-autosubmit aria-label="Stok yeri">@foreach (var l in locs) { <option value="@l.Id" selected="@(l.Id == loc)">@Icon(l) @l.Name</option> }</select>
+    </form>
+    @if (job == null)
+    {
+        <div class="scan-mode" role="tablist">
+            <button type="button" data-mode="cikis"><i class="fas fa-arrow-up"></i> Çıkış</button>
+            <button type="button" data-mode="giris"><i class="fas fa-arrow-down"></i> Giriş</button>
+            <button type="button" data-mode="aktar"><i class="fas fa-exchange-alt"></i> Aktar</button>
+            <button type="button" data-mode="sayim"><i class="fas fa-clipboard-check"></i> Sayım</button>
+        </div>
+        <p class="scan-hint" id="modeHint"></p>
+        <div class="scan-to" id="toBox" hidden>
+            <label class="scan-loc__label" for="toLoc">Nereye aktarılacak?</label>
+            <select id="toLoc" aria-label="Hedef stok yeri">
+                @foreach (var l in locs.Where(l => l.Id != loc)) { <option value="@l.Id">@Icon(l) @l.Name</option> }
+            </select>
+            @if (locs.Count < 2) { <p class="small muted" style="margin:6px 0 0">Aktarmak için panelde ikinci bir stok yeri (ör. servis aracı) tanımlayın.</p> }
+        </div>
+    }
+    <label class="scan-quick" id="quickBox">
+        <input type="checkbox" id="quick" />
+        <span><b>Hızlı mod</b><small>Her okutmada otomatik 1 adet işlenir, düğmeye basmanız gerekmez.</small></span>
+    </label>
+    <div id="reader" hidden></div>
+    <div class="scan-cambar">
+        <button class="btn btn--dark scan-cam" type="button" id="camBtn"><i class="fas fa-camera"></i><span>Kamerayla okut</span></button>
+        <button class="btn scan-torch" type="button" id="torchBtn" hidden aria-label="Fener" title="Fener"><i class="fas fa-lightbulb"></i></button>
+    </div>
+    <p class="flash flash--warn" id="camNote" hidden></p>
+    <form class="scan-manual" id="manualForm" autocomplete="off">
+        <input id="manualInput" inputmode="text" placeholder="Barkodu okutun veya yazıp Enter'a basın" aria-label="Barkod" enterkeyhint="search" />
+        <button class="btn btn--primary" type="submit" aria-label="Ara"><i class="fas fa-search"></i></button>
+    </form>
+    <div id="result"></div>
+    <div class="dp-section">
+        <h3>@recentTitle</h3>
+        <div class="card"><ul class="list recent" id="recent">
+            @if (recent.Count == 0) { <li class="empty" style="justify-content:center">Henüz işlem yok.</li> }
+            @foreach (var m in recent)
+            {
+                <li class="@(m.Type == MovementType.Sayim ? "cnt" : m.Type == MovementType.Transfer ? "trf" : m.Qty < 0 ? "out" : "in")">
+                    <b>@(m.Type == MovementType.Sayim ? "=" : m.Qty > 0 ? "+" : "")@Tr.Num(m.Qty)</b>
+                    <div class="list__main"><span class="list__title">@m.Product?.Name</span><div class="list__sub">@Tr.Label(m.Type) · @m.Location?.Name · kalan @Tr.Num(m.QtyAfter) · @Tr.Ago(m.CreatedAt)</div></div>
+                </li>
+            }
+        </ul></div>
+    </div>
+</div>
+<template id="tplProduct">
+    <div class="pcard">
+        <div class="pcard__done" data-f="done" hidden></div>
+        <h2 data-f="name"></h2>
+        <div class="pcard__meta" data-f="meta"></div>
+        <div class="pcard__stock">
+            <div data-box="here"><small>BU YERDE</small><strong data-f="here"></strong></div>
+            <div data-box="total"><small>TÜM STOK</small><strong data-f="total"></strong></div>
+        </div>
+        <div class="pcard__warn" data-f="warn" hidden></div>
+        <div class="pcard__levels" data-f="levels"></div>
+        <label class="pcard__qlabel" data-f="qlabel">Miktar</label>
+        <div class="qty">
+            <button type="button" data-step="-1" aria-label="Azalt">−</button>
+            <input data-f="qty" inputmode="decimal" value="1" aria-label="Miktar" />
+            <button type="button" data-step="1" aria-label="Arttır">+</button>
+        </div>
+        <input class="input" data-f="note" placeholder="Not (isteğe bağlı)" style="margin-bottom:10px" />
+        <button class="btn btn--go" type="button" data-go></button>
+        <button class="btn" type="button" data-next style="width:100%;margin-top:8px"><i class="fas fa-barcode"></i> Sonraki ürünü okut</button>
+        <details class="pcard__hist" data-f="histbox">
+            <summary>Son hareketler</summary>
+            <ul data-f="hist"></ul>
+        </details>
+    </div>
+</template>

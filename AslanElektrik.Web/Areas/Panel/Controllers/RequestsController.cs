@@ -19,6 +19,7 @@ public class RequestsController(AppDbContext db) : PanelController
         ViewData["Counts"] = await db.ContactRequests.GroupBy(r => r.Status).Select(g => new { g.Key, C = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.C);
         ViewData["Status"] = durum;
         ViewData["Pager"] = (Math.Max(1, sayfa), Math.Max(1, (int)Math.Ceiling(total / 30.0)));
+        ViewData["Services"] = await db.SiteServices.Where(x => x.IsActive).OrderBy(x => x.Sort).Select(x => x.Title).ToListAsync();
         ViewData["Title"] = "Talepler";
         return View(await q.OrderBy(r => r.Status == RequestStatus.Yeni ? 0 : 1).ThenByDescending(r => r.IsUrgent).ThenByDescending(r => r.CreatedAt)
             .Skip((Math.Max(1, sayfa) - 1) * 30).Take(30).ToListAsync());
@@ -35,8 +36,30 @@ public class RequestsController(AppDbContext db) : PanelController
         ViewData["Matches"] = tail.Length < 7 ? new List<Customer>() :
             (await db.Customers.Where(c => c.Phone != null).ToListAsync())
             .Where(c => new string(c.Phone!.Where(char.IsDigit).ToArray()).EndsWith(tail)).Take(5).ToList();
+        ViewData["Services"] = await db.SiteServices.Where(x => x.IsActive).OrderBy(x => x.Sort).Select(x => x.Title).ToListAsync();
         ViewData["Title"] = $"Talep · {r.Name}";
         return View(r);
+    }
+
+    /// <summary>Telefonla / elden gelen talebi kaydeder ya da mevcut talebi düzenler.</summary>
+    [HttpPost("kaydet")]
+    public async Task<IActionResult> Save(int? id, string? name, string? phone, string? email, string? serviceName, string? message, bool isUrgent = false)
+    {
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(phone)) { Error("Ad ve telefon gerekli."); return BackTo("/panel/talepler"); }
+        ContactRequest? r;
+        if (id is int rid) { r = await db.ContactRequests.FindAsync(rid); if (r is null) return NotFound(); }
+        else { r = new ContactRequest { Ip = "panel" }; db.ContactRequests.Add(r); }
+        r.Name = Trunc(name, 100)!;
+        r.Phone = Trunc(phone, 30)!;
+        r.Email = Trunc(email, 120);
+        r.ServiceName = Trunc(serviceName, 150);
+        r.Message = Trunc(message, 3000);
+        r.IsUrgent = isUrgent;
+        await db.SaveChangesAsync();
+        Success(id is null ? "Talep eklendi." : "Talep güncellendi.");
+        return Redirect($"/panel/talepler/{r.Id}");
+
+        static string? Trunc(string? v, int max) { v = v?.Trim(); return string.IsNullOrEmpty(v) ? null : v.Length > max ? v[..max] : v; }
     }
 
     [HttpPost("{id:int}/durum")]

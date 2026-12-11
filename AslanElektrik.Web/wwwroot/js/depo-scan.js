@@ -69,7 +69,7 @@
         const qs = id ? `id=${encodeURIComponent(id)}` : `barkod=${encodeURIComponent(barcode)}`;
         try {
             const res = await fetch(`/depo/api/urun?${qs}&konum=${locationId}`, { credentials: "same-origin" });
-            if (res.status === 401 || res.redirected) { location.href = "/depo/giris?returnUrl=/depo/tara"; return; }
+            if (res.status === 401 || res.redirected) { location.href = location.pathname.startsWith("/panel") ? "/panel/giris?returnUrl=" + encodeURIComponent(location.pathname) : "/depo/giris?returnUrl=/depo/tara"; return; }
             if (res.status === 404) { beep(false); renderNotFound(barcode); return; }
             if (!res.ok) throw new Error("Sunucu hatası (" + res.status + ")");
             const p = await res.json();
@@ -89,15 +89,15 @@
         current = null;
         const card = document.createElement("div");
         card.className = "pcard pcard--new";
-        card.innerHTML = `<div class="pcard__new-head"><i class="fas fa-question-circle"></i><div><h2>Bu barkod kayıtlı değil</h2><div class="pcard__meta mono"></div></div></div>
-            <p class="small muted" style="margin:0 0 10px">Yeni ürün olarak kaydedin. Elinizdeki miktarı yazarsanız stoğa da eklenir.</p>
+        card.innerHTML = `<div class="pcard__new-head"><i class="fas fa-plus-circle"></i><div><h2>Yeni malzeme: bu barkod henüz kayıtlı değil</h2><div class="pcard__meta mono"></div></div></div>
+            <p class="small" style="margin:0 0 10px">Ürünün adını ve <b>şu an elinizde kaç tane olduğunu</b> yazıp kaydedin. Ürün stok listesine eklenir, miktar seçili yerin stoğuna girer. Bir dahaki okutmada ürün tanınır.</p>
             <div class="form-grid">
               <label class="field"><span>Ürün adı *</span><input data-f="name" class="input" maxlength="200" placeholder="ör. Viko 2'li priz" autocomplete="off"></label>
               <label class="field span-6"><span>Kategori</span><select data-f="cat" class="input">${CATS.map((c) => `<option>${c}</option>`).join("")}</select></label>
               <label class="field span-6"><span>Birim</span><select data-f="unit" class="input"><option>adet</option><option>m</option><option>paket</option><option>kutu</option><option>top</option><option>kg</option></select></label>
-              <label class="field span-6"><span>Elimdeki miktar</span><input data-f="qty" class="input" inputmode="decimal" placeholder="0"></label>
+              <label class="field span-6"><span>Elimizdeki miktar</span><input data-f="qty" class="input" inputmode="decimal" placeholder="ör. 10"></label>
               <label class="field span-6"><span>Satış fiyatı ₺</span><input data-f="price" class="input" inputmode="decimal" placeholder="isteğe bağlı"></label>
-              <button class="btn btn--primary" type="button" data-create style="height:50px"><i class="fas fa-save"></i> Ürünü kaydet</button>
+              <button class="btn btn--primary" type="button" data-create style="height:50px"><i class="fas fa-save"></i> Ürünü kaydet ve stoğa ekle</button>
               <button class="btn" type="button" data-next>Vazgeç</button>
             </div>`;
         card.querySelector(".pcard__meta").textContent = barcode;
@@ -251,8 +251,23 @@
     });
 
     /* ---------- Kamera ---------- */
-    let scanner = null, running = false, paused = false, lastCode = "", lastAt = 0, resumeTimer = 0;
-    function setCam(on) { camBtn.querySelector("span").textContent = on ? "Kamerayı kapat" : "Kamerayla okut"; camBtn.classList.toggle("is-on", on); }
+    let scanner = null, running = false, paused = false, lastCode = "", lastAt = 0, resumeTimer = 0, torchOn = false;
+    const torchBtn = $("#torchBtn");
+    function setCam(on) {
+        camBtn.querySelector("span").textContent = on ? "Kamerayı kapat" : "Kamerayla okut"; camBtn.classList.toggle("is-on", on);
+        if (!on && torchBtn) { torchBtn.hidden = true; torchOn = false; }
+    }
+    /** Telefonda fener (flaş) desteği varsa düğmeyi gösterir: karanlık depoda okumayı kolaylaştırır. */
+    function setupTorch() {
+        if (!torchBtn) return;
+        try {
+            const t = scanner.getRunningTrackCameraCapabilities?.().torchFeature?.();
+            if (t && t.isSupported()) {
+                torchBtn.hidden = false;
+                torchBtn.onclick = async () => { try { torchOn = !torchOn; await t.apply(torchOn); torchBtn.classList.toggle("is-on", torchOn); } catch { /* */ } };
+            }
+        } catch { /* desteklenmiyor */ }
+    }
     async function startCamera() {
         if (!window.isSecureContext) { camNote.hidden = false; camNote.textContent = "Kamera yalnızca https bağlantıda çalışır. Barkodu elle yazabilir veya USB okuyucu kullanabilirsiniz."; return; }
         if (!window.Html5Qrcode) { camNote.hidden = false; camNote.textContent = "Barkod kütüphanesi yüklenemedi, sayfayı yenileyin."; return; }
@@ -262,11 +277,19 @@
             experimentalFeatures: { useBarCodeDetectorIfSupported: true }, verbose: false,
         });
         readerEl.hidden = false;
+        const box = (w, h) => ({ width: Math.max(200, Math.floor(w * 0.9)), height: Math.max(120, Math.floor(Math.min(h * 0.55, w * 0.5))) });
         try {
-            await scanner.start({ facingMode: "environment" },
-                { fps: 12, qrbox: (w, h) => ({ width: Math.floor(w * 0.85), height: Math.floor(Math.min(h * 0.5, w * 0.45)) }) },
-                onScan, () => {});
+            try {
+                // Yüksek çözünürlük ve sürekli odak: ince çizgili (1D) barkodlar daha kolay okunur
+                await scanner.start({ facingMode: "environment" }, {
+                    fps: 15, qrbox: box,
+                    videoConstraints: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: "continuous" }] },
+                }, onScan, () => {});
+            } catch {
+                await scanner.start({ facingMode: "environment" }, { fps: 12, qrbox: box }, onScan, () => {});
+            }
             running = true; paused = false; setCam(true); camNote.hidden = true;
+            setupTorch();
         } catch (err) {
             readerEl.hidden = true; camNote.hidden = false;
             camNote.textContent = "Kamera açılamadı. Tarayıcı ayarlarından bu siteye kamera izni verin. (" + (err?.message || err) + ")";

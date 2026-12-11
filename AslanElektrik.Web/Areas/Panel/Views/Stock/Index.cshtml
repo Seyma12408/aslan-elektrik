@@ -4,50 +4,37 @@
     var cats = (List<string>)ViewData["Categories"]!;
     var critical = (bool)ViewData["Critical"]!;
     var showLocs = locs.Take(6).ToList();
-    var demoLoaded = (bool)ViewData["DemoLoaded"]!;
-    var isAdmin = User.IsInRole(Roles.Yonetici);
+    var archive = (bool)ViewData["Archive"]!;
+    var archivedCount = (int)ViewData["ArchivedCount"]!;
 }
 <div class="page-head">
-    <div><h1>Stok & Malzeme</h1><p>@Model.Count ürün · stok değeri (alış) @Tr.Money0((decimal)ViewData["Value"]!)</p></div>
+    <div><h1>Stok & Malzeme@(archive ? " · Arşiv" : "")</h1><p>@Model.Count ürün · stok değeri (alış) @Tr.Money0((decimal)ViewData["Value"]!)</p></div>
     <div class="page-head__actions">
         <a class="btn" href="/panel/stok/csv"><i class="fas fa-file-csv"></i>CSV</a>
         <a class="btn" href="/panel/stok/etiketler" target="_blank"><i class="fas fa-tags"></i>Barkod etiketleri</a>
-        <a class="btn" href="/depo/tara" target="_blank"><i class="fas fa-barcode"></i>Barkodla işlem</a>
+        <a class="btn btn--dark" href="/panel/stok/barkod"><i class="fas fa-barcode"></i>Barkodla ekle / çıkar</a>
         <a class="btn btn--primary" href="/panel/stok/urun/yeni"><i class="fas fa-plus"></i>Yeni ürün</a>
     </div>
 </div>
 <partial name="_Tabs" />
-@if (isAdmin)
-{
-    <div class="flash @(demoLoaded ? "flash--warn" : "flash--info")" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-        <i class="fas fa-flask"></i>
-        @if (demoLoaded)
-        {
-            <span style="flex:1">Listede <b>örnek veriler</b> var (24 ürün ve “Servis Aracı (örnek)”). Gerçek ürünlere geçince kaldırın.</span>
-            <form method="post" action="/panel/stok/ornek-veri/kaldir" data-confirm="Örnek ürünler ve hareketleri kaldırılsın mı? Gerçek ürünlere dokunulmaz."><button class="btn btn--sm"><i class="fas fa-trash-alt"></i>Örnek verileri kaldır</button></form>
-        }
-        else
-        {
-            <span style="flex:1">Sistemi denemek için örnek ürünler, bir servis aracı ve stok hareketleri yükleyebilirsiniz. Sonra tek tuşla kaldırılır.</span>
-            <form method="post" action="/panel/stok/ornek-veri"><button class="btn btn--sm btn--primary"><i class="fas fa-magic"></i>Örnek veri yükle</button></form>
-        }
-    </div>
-}
 <form class="filters" method="get">
     <input class="input" type="search" name="q" value="@ViewData["Q"]" placeholder="Ürün adı, marka, raf veya barkod…" autofocus />
     <select class="select" name="kategori" data-autosubmit><option value="">Tüm kategoriler</option>@foreach (var c in cats) { <option selected="@((string?)ViewData["Category"] == c)">@c</option> }</select>
     <label class="check"><input type="checkbox" name="kritik" value="true" checked="@critical" data-autosubmit /> Yalnızca kritik</label>
+    @if (archive) { <input type="hidden" name="arsiv" value="true" /> }
     <button class="btn"><i class="fas fa-search"></i>Ara</button>
+    @if (archive) { <a class="btn btn--ghost" href="/panel/stok"><i class="fas fa-arrow-left"></i>Etkin ürünlere dön</a> }
+    else if (archivedCount > 0) { <a class="btn btn--ghost" href="/panel/stok?arsiv=true"><i class="fas fa-archive"></i>Arşiv (@archivedCount)</a> }
 </form>
 <div class="card">
     @if (Model.Count == 0)
     {
-        <div class="empty"><i class="fas fa-boxes"></i><strong>Ürün yok</strong>Ürün ekleyin ya da depo uygulamasında barkod okutarak hızlıca kaydedin.</div>
+        <div class="empty"><i class="fas fa-boxes"></i><strong>Ürün yok</strong>@(archive ? "Arşivde ürün yok." : "Ürün ekleyin ya da “Barkodla ekle / çıkar” ekranında barkod okutarak hızlıca kaydedin.")</div>
     }
     else
     {
         <div class="table-wrap"><table class="table">
-            <thead><tr><th>Ürün</th>@foreach (var l in showLocs) { <th class="right" title="@l.Name">@(l.Kind == LocationKind.Arac ? (l.Plate ?? l.Name) : l.Name)</th> }<th class="right">Toplam</th><th class="right">Kritik</th><th class="right">Satış</th></tr></thead>
+            <thead><tr><th>Ürün</th>@foreach (var l in showLocs) { <th class="right" title="@l.Name">@(l.Kind == LocationKind.Arac ? (l.Plate ?? l.Name) : l.Name)</th> }<th class="right">Toplam</th><th class="right">Kritik</th><th class="right">Satış</th><th></th></tr></thead>
             <tbody>
                 @foreach (var p in Model)
                 {
@@ -63,6 +50,12 @@
                         <td class="right strong @(low ? "bad" : "")">@Tr.Num(p.TotalStock) <span class="small muted">@p.Unit</span></td>
                         <td class="right small">@(p.MinStock > 0 ? Tr.Num(p.MinStock) : "–")</td>
                         <td class="right nowrap">@Tr.Money(p.SellPrice)</td>
+                        <td class="actions nowrap">
+                            @if (p.IsActive) { <a class="btn btn--sm btn--icon" href="/panel/stok/barkod#urun=@p.Id" title="Stok ekle / çıkar" aria-label="Stok ekle / çıkar"><i class="fas fa-exchange-alt"></i></a> }
+                            else { <form method="post" action="/panel/stok/urun/@p.Id/geri-al" class="inline-form"><button class="btn btn--sm btn--icon" title="Arşivden çıkar" aria-label="Arşivden çıkar"><i class="fas fa-undo"></i></button></form> }
+                            <a class="btn btn--sm btn--icon" href="/panel/stok/urun/@p.Id/duzenle" title="Düzenle" aria-label="Düzenle"><i class="fas fa-pen"></i></a>
+                            <form method="post" action="/panel/stok/urun/@p.Id/sil" class="inline-form" data-confirm="“@p.Name” KALICI olarak silinsin mi? Stok miktarları ve hareket geçmişi de silinir."><button class="btn btn--sm btn--ghost btn--icon" title="Sil" aria-label="Sil"><i class="fas fa-trash"></i></button></form>
+                        </td>
                     </tr>
                 }
             </tbody>

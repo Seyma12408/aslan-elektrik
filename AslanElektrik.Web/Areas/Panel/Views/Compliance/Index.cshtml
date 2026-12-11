@@ -6,7 +6,7 @@
 }
 <div class="page-head">
     <div><h1>Güvenlik & Uyum</h1><p>Ölçüm kayıtları, uygunsuzluklar ve periyodik kontrol takibi</p></div>
-    <div class="page-head__actions"><button class="btn btn--primary" data-dialog="#measDlg"><i class="fas fa-plus"></i>Ölçüm ekle</button></div>
+    <div class="page-head__actions"><button class="btn btn--primary" data-dialog="#measDlg" data-fill-id="" data-fill-customer-id="" data-fill-type="Topraklama" data-fill-value="" data-fill-point="" data-fill-measured-at="@Tr.InputDate(Tr.Today)" data-fill-next-due="@Tr.InputDate(Tr.Today.AddYears(1))" data-fill-note=""><i class="fas fa-plus"></i>Ölçüm ekle</button></div>
 </div>
 <partial name="_Tabs" />
 <div class="grid grid-3" style="margin-bottom:18px">
@@ -40,7 +40,8 @@
                         <td>@if (m.IsOk) { <span class="chip chip--green">Uygun</span> } else { <span class="chip chip--red">Uygunsuz</span> }</td>
                         <td class="small nowrap @(due ? "bad strong" : "")">@Tr.Date(m.NextDue)</td>
                         <td class="small">@m.MeasuredBy?.DisplayName</td>
-                        <td class="actions"><form method="post" action="/panel/uyum/olcum/@m.Id/sil" class="inline-form" data-confirm="Ölçüm silinsin mi?"><button class="btn btn--ghost btn--sm btn--icon" aria-label="Sil"><i class="fas fa-times"></i></button></form></td>
+                        <td class="actions nowrap"><button class="btn btn--sm btn--icon" title="Düzenle" aria-label="Düzenle" data-dialog="#measDlg" data-fill-id="@m.Id" data-fill-customer-id="@m.CustomerId" data-fill-type="@m.Type" data-fill-value="@m.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-fill-point="@m.Point" data-fill-measured-at="@Tr.InputDate(m.MeasuredAt)" data-fill-next-due="@Tr.InputDate(m.NextDue)" data-fill-note="@m.Note"><i class="fas fa-pen"></i></button>
+                            <form method="post" action="/panel/uyum/olcum/@m.Id/sil" class="inline-form" data-confirm="Ölçüm silinsin mi?"><button class="btn btn--ghost btn--sm btn--icon" aria-label="Sil"><i class="fas fa-times"></i></button></form></td>
                     </tr>
                 }
             </tbody>
@@ -48,8 +49,9 @@
     }
 </div>
 <dialog class="modal" id="measDlg">
-    <div class="modal__head"><h3>Ölçüm ekle</h3><button type="button" data-close aria-label="Kapat">×</button></div>
+    <div class="modal__head"><h3>Ölçüm</h3><button type="button" data-close aria-label="Kapat">×</button></div>
     <form method="post" action="/panel/uyum/olcum" class="modal__body form-grid">
+        <input type="hidden" name="id" />
         <label class="field"><span>Müşteri</span><select name="customerId"><option value="">—</option>@foreach (var c in customers) { <option value="@c.Id">@c.Name</option> }</select></label>
         <label class="field span-6"><span>Tür</span><select name="type">@foreach (var t in Enum.GetValues<MeasurementType>()) { <option value="@t">@Tr.Label(t) (@MeasurementRules.Limit(t))</option> }</select></label>
         <label class="field span-6"><span>Değer</span><input name="value" type="number" step="0.001" min="0" required /></label>
