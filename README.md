@@ -33,7 +33,7 @@ dotnet run --launch-profile http        # http://localhost:5080
 
 ## Canlıya alma ve güncelleme
 
-Sunucuya kurulum, güncelleme, Cloudflare ayarları, yedekleme ve sorun giderme adım adım **[CANLIYA-ALMA.md](CANLIYA-ALMA.md)** dosyasında anlatılıyor.
+Sunucuya kurulum, güncelleme, Cloudflare ayarları, yedekleme ve sorun giderme adım adım **[CANLIYA-ALMA.html](CANLIYA-ALMA.html)** dosyasında (tarayıcıda açın) görsel olarak anlatılıyor. Kısa özeti [CANLIYA-ALMA.md](CANLIYA-ALMA.md) dosyasında.
 
 Kısaca:
 

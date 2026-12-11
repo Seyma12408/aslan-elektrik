@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canlıya Alma Rehberi · Aslaneroğlu Elektrik</title>
+<style>
+  :root {
+    --navy: #0b1324; --navy-2: #16213a; --gold: #ffc21a; --blue: #1f7bff;
+    --bg: #f4f6fa; --card: #fff; --ink: #1a2233; --muted: #667085; --line: #e4e8ef;
+    --green: #12a150; --green-bg: #e8f7ee; --red: #d92d20; --red-bg: #fdecea; --amber-bg: #fff6db;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--ink); background: var(--bg); }
+  header { background: linear-gradient(135deg, var(--navy), var(--navy-2)); color: #fff; padding: 32px 20px 26px; }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 20px; }
+  header .wrap { padding: 0; }
+  h1 { margin: 0 0 6px; font-size: 28px; }
+  h1 span { color: var(--gold); }
+  header p { margin: 0; color: #c7d0e0; }
+
+  /* Akış şeması */
+  .flow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 22px; }
+  .node { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); border-radius: 12px; padding: 8px 12px; text-align: center; min-width: 108px; }
+  .node b { display: block; font-size: 22px; line-height: 1.2; }
+  .node small { color: #c7d0e0; font-size: 12.5px; }
+  .arrow { color: var(--gold); font-size: 20px; }
+
+  /* Sekmeler */
+  .tabs { display: flex; gap: 8px; margin: 22px 0 18px; flex-wrap: wrap; }
+  .tab { border: 2px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 9px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+  .tab.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .tab small { font-weight: 400; opacity: .75; }
+  .panel { display: none; }
+  .panel.on { display: block; }
+
+  /* Şifre kutusu */
+  .secrets { background: var(--card); border: 2px dashed var(--blue); border-radius: 16px; padding: 18px 20px; margin-bottom: 18px; }
+  .secrets h3 { margin: 0 0 4px; font-size: 17px; }
+  .secrets p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  .fields label { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .fields input { width: 100%; margin-top: 4px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; font: 15px Consolas, monospace; }
+  .fields input:focus { outline: none; border-color: var(--blue); }
+
+  /* İlerleme */
+  .progress { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; font-weight: 600; }
+  .bar { flex: 1; height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--green); transition: width .3s; }
+
+  /* Adım kartları */
+  .step { background: var(--card); border: 1.5px solid var(--line); border-radius: 16px; padding: 18px 20px 18px 74px; margin-bottom: 14px; position: relative; transition: border-color .2s, opacity .2s; }
+  .step.done { border-color: var(--green); background: #fbfefc; }
+  .step.done .num { background: var(--green); }
+  .num { position: absolute; left: 18px; top: 18px; width: 40px; height: 40px; border-radius: 50%; background: var(--navy); color: var(--gold); display: grid; place-items: center; font-weight: 800; font-size: 18px; }
+  .step h2 { margin: 0 0 8px; font-size: 19px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .where { font-size: 12.5px; font-weight: 700; padding: 3px 10px; border-radius: 99px; background: #eef3ff; color: var(--blue); }
+  .where.cf { background: #fff1e6; color: #e8590c; }
+  .where.pc { background: #f1f0ff; color: #5b47d6; }
+  .where.web { background: var(--green-bg); color: var(--green); }
+  .step ol, .step ul { margin: 6px 0; padding-left: 22px; }
+  .step li { margin: 4px 0; }
+  .check { position: absolute; right: 16px; top: 16px; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); cursor: pointer; user-select: none; }
+  .check input { width: 20px; height: 20px; accent-color: var(--green); cursor: pointer; }
+  kbd, code { font-family: Consolas, monospace; background: #eef1f6; border-radius: 6px; padding: 1px 6px; font-size: 14px; }
+  kbd { border: 1px solid #d3d9e3; border-bottom-width: 2px; background: #fff; }
+
+  /* Komut kutusu */
+  .cmd { position: relative; margin: 10px 0 4px; }
+  .cmd pre { margin: 0; background: var(--navy); color: #e6edf7; border-radius: 12px; padding: 14px 16px; padding-right: 96px; overflow-x: auto; font: 13.5px/1.55 Consolas, monospace; white-space: pre; }
+  .cmd .ph { background: rgba(255,194,26,.22); color: var(--gold); border-radius: 4px; padding: 0 3px; }
+  .cmd .val { color: #7ee2a8; }
+  .copy { position: absolute; top: 8px; right: 8px; border: 0; background: var(--gold); color: var(--navy); font: 700 13px "Segoe UI", sans-serif; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  .copy.ok { background: var(--green); color: #fff; }
+  .expect { font-size: 14px; color: var(--muted); margin-top: 6px; }
+  .expect b { color: var(--green); font-family: Consolas, monospace; }
+
+  /* Uyarılar */
+  .note { border-radius: 12px; padding: 10px 14px; margin: 10px 0 2px; font-size: 14.5px; display: flex; gap: 10px; }
+  .note::before { font-size: 18px; line-height: 1.3; }
+  .note.warn { background: var(--amber-bg); }
+  .note.warn::before { content: "⚠️"; }
+  .note.stop { background: var(--red-bg); }
+  .note.stop::before { content: "⛔"; }
+  .note.tip { background: var(--green-bg); }
+  .note.tip::before { content: "💡"; }
+
+  /* DNS tablosu */
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 14.5px; }
+  th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; }
+  th { background: #f7f9fc; }
+  .grey { color: #6b7280; font-weight: 700; }
+  .orange { color: #e8590c; font-weight: 700; }
+
+  /* Sorun giderme */
+  .trouble { background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; margin-bottom: 10px; overflow: hidden; }
+  .trouble summary { padding: 14px 18px; font-weight: 600; cursor: pointer; list-style: none; display: flex; gap: 10px; align-items: center; }
+  .trouble summary::-webkit-details-marker { display: none; }
+  .trouble summary::before { content: "▸"; color: var(--blue); transition: transform .2s; }
+  .trouble[open] summary::before { transform: rotate(90deg); }
+  .trouble summary code { background: var(--red-bg); color: var(--red); }
+  .trouble .body { padding: 0 18px 14px 40px; }
+  .rule { background: var(--navy); color: #fff; border-radius: 14px; padding: 14px 18px; margin-bottom: 18px; display: flex; gap: 12px; align-items: flex-start; }
+  .rule::before { content: "🛡️"; font-size: 22px; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 26px 0 40px; }
+  @media (max-width: 600px) {
+    .step { padding: 64px 16px 16px; }
+    .num { top: 14px; left: 16px; }
+    .check { top: 20px; }
+    .node { min-width: 0; flex: 1 1 40%; }
+    .arrow { display: none; }
+  }
+  @media print {
+    .tabs, .secrets, .copy, .check, .progress { display: none !important; }
+    .panel { display: block !important; }
+    .step { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>⚡ Canlıya Alma <span>Rehberi</span></h1>
+    <p>Aslaneroğlu Elektrik sitesini sunucuya kurmak ve güncellemek için adım adım.</p>
+    <div class="flow" aria-label="Sistemin yapısı">
+      <div class="node"><b>👤</b><small>Ziyaretçi</small></div><span class="arrow">➜</span>
+      <div class="node"><b>☁️</b><small>Cloudflare</small></div><span class="arrow">➜</span>
+      <div class="node"><b>🖥️</b><small>aaPanel sitesi</small></div><span class="arrow">➜</span>
+      <div class="node"><b>⚙️</b><small>Uygulama :5080</small></div><span class="arrow">➜</span>
+      <div class="node"><b>🗄️</b><small>Veritabanı aslan</small></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="tabs" role="tablist">
+    <button class="tab on" data-tab="update">🔄 Güncelleme <small>· 3 adım</small></button>
+    <button class="tab" data-tab="install">🚀 İlk kurulum <small>· 10 adım</small></button>
+    <button class="tab" data-tab="help">🧰 Sorun çözme</button>
+  </div>
+
+  <div class="rule"><div><b>Altın kural:</b> Sunucuda başka siteler de var (Nesiller, Kafgiyim, Kutvify…). Sadece adında <code style="background:rgba(255,255,255,.15);color:#fff">aslan</code> geçen şeylere dokunun. Başka klasöre, siteye veya veritabanına <b>asla</b> dokunmayın.</div></div>
+
+  <!-- ================= GÜNCELLEME ================= -->
+  <section class="panel on" id="update">
+    <div class="progress"><span>İlerleme</span><div class="bar"><i></i></div><span class="pct">0/3</span></div>
+
+    <div class="step">
+      <div class="num">1</div>
+      <label class="check"><input type="checkbox"> Yaptım</label>
+      <h2>Paketi hazırla <span class="where pc">💻 Bilgisayar</span></h2>
+      <p>VS Code'da <b>Terminal → New Terminal</b> açın, bunu yapıştırın:</p>
+      <div class="cmd"><button class="copy">Kopyala</button><pre data-cmd>cd AslanElektrik.Web
+dotnet publish -c Release -r linux-x64 --self-contained true -o ..\publish
+cd ..\publish
+tar -a -c -f ..\aslanelektrik-sunucu.zip *
+cd ..</pre></div>
+      <p class="expect">Sonuç: proje klasöründe <b>aslanelektrik-sunucu.zip</b> oluşur (~60 MB).</p>
+    </div>
+
+    <div class="step">
+      <div class="num">2</div>
+      <label class="check"><input type="checkbox"> Yaptım</label>
+      <h2>Zip'i yükle ve aç <span class="where">🖥️ aaPanel → Files</span></h2>
+      <ol>
+        <li>Adres çubuğuna <code>/www/wwwroot/aslanelektrik/app</code> yazın, <kbd>Enter</kbd>.</li>
+        <li><b>Upload</b> → <code>aslanelektrik-sunucu.zip</code></li>
+        <li>Zip'e sağ tık → <b>Unzip</b> → <b>Confirm</b> (üzerine yazmasına izin verin).</li>
+        <li>Zip'i silin.</li>
+      </ol>
+      <div class="note stop"><div><b>data</b> klasörüne dokunmayın. Fotoğraflar ve belgeler orada.</div></div>
+    </div>
+
+    <div class="step">
+      <div class="num">3</div>
+      <label class="check"><input type="checkbox"> Yaptım</label>
+      <h2>Yeniden başlat <span class="where">🖥️ aaPanel → Terminal</span></h2>
+      <div class="cmd"><button class="copy">Kopyala</button><pre data-cmd>chmod +x /www/wwwroot/aslanelektrik/app/AslanElektrik.Web
+chown -R www:www /www/wwwroot/aslanelektrik
+systemctl restart aslanelektrik; sleep 15; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5080/</pre></div>
+      <p class="expect">Görmeniz gereken: <b>200</b> &nbsp;✅</p>
+      <div class="note tip"><div>Sitede değişiklik görünmüyorsa: tarayıcıda <kbd>Ctrl</kbd>+<kbd>F5</kbd>. Hâlâ eskiyse Cloudflare → <b>Caching → Purge Everything</b>.</div></div>
+    </div>
+  </section>
+
+  <!-- ================= İLK KURULUM ================= -->
+  <section class="panel" id="install">
+
+    <div class="secrets">
+      <h3>🔑 Şifreleri buraya yazın</h3>
+      <p>Yazdığınız şifreler aşağıdaki komutlara kendiliğinden yerleşir. <b>Hiçbir yere kaydedilmez</b>, sayfayı kapatınca silinir.</p>
+      <div class="fields">
+        <label>PostgreSQL yönetici şifresi<input data-key="ROOT" placeholder="ROOT_SIFRESI" autocomplete="off"></label>
+        <label>Veritabanı (aslan) şifresi<input data-key="DB" placeholder="DB_SIFRESI" autocomplete="off"></label>
+        <label>Panel admin şifresi<input data-key="ADMIN" placeholder="ADMIN_SIFRESI" autocomplete="off"></label>
+      </div>
+    </div>
+
+    <div class="progress"><span>İlerleme</span><div class="bar"><i></i></div><span class="pct">0/10</span></div>
+
+    <div class="step">
+      <div class="num">1</div>
+      <label class="check"><input type="checkbox"> Yaptım</label>
+      <h2>Paketi hazırla <span class="where pc">💻 Bilgisayar</span></h2>
+      <p>"Güncelleme" sekmesindeki <b>1. adımın aynısı</b>.</p>
+    </div>
+
+    <div class="step">
+      <div class="num">2</div>
+      <label class="check"><input type="checkbox"> Yaptım</label>
+      <h2>Sunucuyu kontrol et <span class="where">🖥️ aaPanel → Terminal</span></h2>
+      <div class="cmd"><button class="copy">Kopyala</button><pre data-cmd>uname -m; ss -ltnp | grep -E ':5080\b' || echo "PORT 5080 BOS"</pre></div>
+      <p class="expect">Görmeniz gereken: <b>x86_64</b> ve <b>PORT 5080 BOS</b> &nbsp;✅</p>
+      <div class="note tip"><div>Bu komut hiçbir şeyi değiştirmez, sadece bakar.</div></div>
+    </div>
+
+    <div class="step">
+      <div class="num">3</div>
+      <label class="check"><input type="checkbox"> Yaptım</label>
+      <h2>Veritabanını oluştur <span class="where">🖥️ aaPanel</span></h2>
+      <ol>
+        <li><b>Databases → PgSQL → Root password</b>. Şifreyi kopyalayıp yukarıdaki <b>🔑 kutuya</b> yapıştırın.</li>
+        <li>Veritabanı için yeni bir şifre uydurup 🔑 kutuya yazın.</li>
+        <li><b>Terminal</b>'e yapıştırın:</li>
+      </ol>
+      <div class="note stop"><div>Root password penceresinde <b>Cancel</b>'a basın. <b>Confirm'e basmayın</b>, yoksa şifre değişir.</div></div>
+      <div class="cmd"><button class="copy">Kopyala</button><pre data-cmd>export PGPASSWORD='{{ROOT}}'
+psql -h 127.0.0.1 -U postgres -d postgres -c "CREATE USER aslan WITH PASSWORD '{{DB}}';"
+psql -h 127.0.0.1 -U postgres -d postgres -c "CREATE DATABASE aslan OWNER aslan;"
+unset PGPASSWORD
+PGPASSWORD='{{DB}}' psql -h 127.0.0.1 -U aslan -d aslan -c "select 'BAGLANTI TAMAM';"</pre></div>
+      <p class="expect">Görmeniz gereken: <b>CREATE ROLE</b>, <b>CREATE DATABASE</b>, <b>BAGLANTI TAMAM</b> &nbsp;✅</p>
+      <div class="note warn"><div>aaPanel'in <b>Add DB</b> düğmesini kullanmayın. Bizde şifreyi yanlış kaydetti, uygulama bağlanamadı.</div></div>
+    </div>
+
+    <div class="step">
+      <div class="num">4</div>
+      <label class="check"><input type="checkbox"> Yaptım</label>
+      <h2>Dosyaları yükle <span class="where">🖥️ aaPanel → Files</span></h2>
+      <ol>
+        <li>Adres çubuğuna <code>/www/wwwroot</code> yazın, <kbd>Enter</kbd>.</li>
+        <li><b>New → New Directory</b> → <code>aslanelektrik</code> → içine girin.</li>
+        <li>İki klasör daha açın: <code>app</code> ve <code>data</code>.</li>
+        <li><code>app</code>'e girin → <b>Upload</b> → zip → sağ tık <b>Unzip</b> → <b>Confirm</b>.</li>
+      </ol>
+      <div class="note stop"><div>Adres çubuğunda <b>Root dir › www › wwwroot › aslanelektrik › app</b> yazdığından emin olun. <code>/opt</code> ya da başka bir sitenin klasörü değil!</div></div>
+    </div>
+
+    <div class="step">
+      <div class="num">5</div>
+      <label class="check"><input type="checkbox"> Yaptım</label>
+      <h2>Uygulamayı başlat <span class="where">🖥️ aaPanel → Terminal</span></h2>
+      <p>Önce 🔑 kutuya <b>veritabanı</b> ve <b>admin</b> şifrelerini yazın, sonra kopyalayıp yapıştırın:</p>
+      <div class="cmd"><button class="copy">Kopyala</button><pre data-cmd>mkdir -p /www/wwwroot/aslanelektrik/data/uploads
+chmod +x /www/wwwroot/aslanelektrik/app/AslanElektrik.Web
+chown -R www:www /www/wwwroot/aslanelektrik
+
+cat > /etc/systemd/system/aslanelektrik.service <<'EOF'
+[Unit]
+Description=Aslaneroglu Elektrik
+After=network.target
+
+[Service]
+WorkingDirectory=/www/wwwroot/aslanelektrik/app
+ExecStart=/www/wwwroot/aslanelektrik/app/AslanElektrik.Web
+Restart=always
+RestartSec=5
+User=www
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5080
+Environment=ConnectionStrings__Default=Host=127.0.0.1;Database=aslan;Username=aslan;Password={{DB}}
+Environment=Seed__AdminPassword={{ADMIN}}
+Environment=Storage__UploadPath=/www/wwwroot/aslanelektrik/data/uploads
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+chmod 600 /etc/systemd/system/aslanelektrik.service
+systemctl daemon-reload
+systemctl enable --now aslanelektrik
+sleep 15; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5080/</pre></div>
+      <p class="expect">Görmeniz gereken: <b>200</b> &nbsp;✅ &nbsp;Başka bir şey çıkarsa → <a href="#" data-goto="help">Sorun çözme</a></p>
+    </div>
+
+    <div class="step">
+      <div class="num">6</div>
+      <label class="check"><input type="checkbox"> Yaptım</label>
+      <h2>Siteyi ekle <span class="where">🖥️ aaPanel → Website</span></h2>
+      <ol>
+        <li><b>PHP project</b> sekmesi → <b>Add site</b></li>
+        <li><b>Domain</b> kutusuna (alt alta):<br><code>aslanerogluelektrik.com</code><br><code>www.aslanerogluelektrik.com</code><br><code>depo.aslanerogluelektrik.com</code></li>
+        <li>FTP: <b>Not create</b> · Database: <b>Not create</b> · PHP: <b>Static</b> → <b>Confirm</b></li>
+        <li>Site → <b>Conf</b> → <b>Config</b>. En alttaki son <code>}</code> işaretinin <b>hemen üstüne</b> yapıştırın → <b>Save</b>:</li>
+      </ol>
+      <div class="cmd"><button class="copy">Kopyala</button><pre data-cmd>    # --- Aslaneroglu Elektrik uygulamasi ---
+    client_max_body_size 60M;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /www/wwwroot/aslanerogluelektrik.com;
+    }
+
+    location ^~ / {
+        proxy_pass http://127.0.0.1:5080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $http_cf_connecting_ip;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_read_timeout 120s;
+    }</pre></div>
+      <div class="note tip"><div>"PHP project" sadece bir etiket. Sitede PHP çalışmaz.</div></div>
+    </div>
+
+    <div class="step">
+      <div class="num">7</div>
+      <label class="check"><input type="checkbox"> Yaptım</label>
+      <h2>Alan adını bağla <span class="where cf">☁️ Cloudflare → DNS → Records</span></h2>
+      <p><b>Add record</b> ile 3 kayıt:</p>
+      <table>
+        <tr><th>Type</th><th>Name</th><th>IPv4 address</th><th>Proxy status</th></tr>
+        <tr><td>A</td><td><code>@</code></td><td>sunucu IP'si</td><td class="grey">☁ DNS only (gri)</td></tr>
+        <tr><td>A</td><td><code>www</code></td><td>sunucu IP'si</td><td class="grey">☁ DNS only (gri)</td></tr>
+        <tr><td>A</td><td><code>depo</code></td><td>sunucu IP'si</td><td class="grey">☁ DNS only (gri)</td></tr>
+      </table>
+      <div class="note warn"><div>Cloudflare yeni kayıtları <span class="orange">turuncu</span> getirir. Her birinde bulutu <span class="grey">gri</span> yapın. Turuncuya 9. adımda çevireceğiz.</div></div>
+    </div>
+
+    <div class="step">
+      <div class="num">8</div>
+      <label class="check"><input type="checkbox"> Yaptım</label>
+      <h2>Kilit simgesi (SSL) <span class="where">🖥️ aaPanel → Website → Conf → SSL</span></h2>
+      <ol>
+        <li><b>Let's Encrypt</b> sekmesi → <b>File verification</b></li>
+        <li>3 alan adını da işaretleyin → <b>Apply</b></li>
+      </ol>
+      <p class="expect">Görmeniz gereken: <b>Current Certs – [Deployed]</b> &nbsp;✅</p>
+      <div class="note stop"><div>Bu ekranın görüntüsünü kimseyle paylaşmayın. <b>Private key</b> kutusu gizli kalmalı.</div></div>
+    </div>
+
+    <div class="step">
+      <div class="num">9</div>
+      <label class="check"><input type="checkbox"> Yaptım</label>
+      <h2>Cloudflare'i aç <span class="where cf">☁️ Cloudflare</span></h2>
+      <ol>
+        <li><b>SSL/TLS → Overview</b>: mod <b>Full</b> ya da <b>Full (strict)</b> olmalı.</li>
+        <li><b>DNS → Records</b>: 3 kayıtta <b>Edit</b> → bulut <span class="orange">turuncu (Proxied)</span> → <b>Save</b>.</li>
+      </ol>
+      <div class="note stop"><div><b>Flexible</b> modunu seçmeyin, site sonsuz yönlendirmeye girer.</div></div>
+    </div>
+
+    <div class="step">
+      <div class="num">10</div>
+      <label class="check"><input type="checkbox"> Yaptım</label>
+      <h2>Kontrol et ve giriş yap <span class="where web">🌐 Tarayıcı</span></h2>
+      <ul>
+        <li>✅ <code>https://aslanerogluelektrik.com</code>: site açılıyor</li>
+        <li>✅ <code>https://depo.aslanerogluelektrik.com</code>: depo girişi açılıyor</li>
+        <li>✅ <code>https://aslanerogluelektrik.com/panel</code>: <b>admin</b> + admin şifresi ile girin</li>
+      </ul>
+      <p>Girdikten sonra:</p>
+      <ol>
+        <li>Sağ üstte isminiz → <b>Profil</b> → şifreyi değiştirin</li>
+        <li><b>Ekip & Yetkiler</b> → çalışanları ekleyin</li>
+        <li><b>Stok & Malzeme → Konumlar</b> → depo ve araçları ekleyin</li>
+        <li><b>Web Sitesi → Ayarlar</b> → telefon, adres, IBAN, KDV oranı</li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ================= SORUN ÇÖZME ================= -->
+  <section class="panel" id="help">
+    <p>Önce bu komutla uygulamanın ne dediğine bakın. Hiçbir şeyi değiştirmez. <span class="where">🖥️ aaPanel → Terminal</span></p>
+    <div class="cmd"><button class="copy">Kopyala</button><pre data-cmd>journalctl -u aslanelektrik --since "5 min ago" --no-pager | grep -E "MessageText|Exception:|Now listening" | tail -10</pre></div>
+    <p>Sonra gördüğünüz yazıyı aşağıda bulun 👇</p>
+
+    <details class="trouble"><summary><code>password authentication failed for user "aslan"</code></summary>
+      <div class="body">
+        <p><b>Sebep:</b> Veritabanı şifresi tutmuyor.<br><b>Çözüm:</b> İlk kurulum sekmesindeki 🔑 kutuya yönetici ve veritabanı şifrelerini yazın, sonra:</p>
+        <div class="cmd"><button class="copy">Kopyala</button><pre data-cmd>export PGPASSWORD='{{ROOT}}'
+psql -h 127.0.0.1 -U postgres -d postgres -c "ALTER USER aslan WITH PASSWORD '{{DB}}';"
+unset PGPASSWORD
+systemctl restart aslanelektrik; sleep 15; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5080/</pre></div>
+      </div>
+    </details>
+
+    <details class="trouble"><summary><code>password authentication failed for user "postgres"</code></summary>
+      <div class="body"><p><b>Sebep:</b> Yönetici şifresi yanlış.<br><b>Çözüm:</b> aaPanel → Databases → PgSQL → <b>Root password</b> → şifreyi kopyalayın → <b>Cancel</b>.</p></div>
+    </details>
+
+    <details class="trouble"><summary><code>Permission denied</code> (psql)</summary>
+      <div class="body"><p><b>Çözüm:</b> <code>su postgres …</code> kullanmayın. Kurulumun 3. adımındaki <code>psql -h 127.0.0.1 -U postgres</code> yöntemini kullanın.</p></div>
+    </details>
+
+    <details class="trouble"><summary><code>curl</code> hiçbir şey yazmıyor</summary>
+      <div class="body"><p><b>Sebep:</b> Uygulama açılamadı.<br><b>Çözüm:</b> Yukarıdaki <code>journalctl</code> komutuyla sebebine bakın.</p></div>
+    </details>
+
+    <details class="trouble"><summary><code>405 Method Not Allowed</code></summary>
+      <div class="body"><p><b>Sorun değil!</b> Uygulama çalışıyor. <code>curl -sI</code> komutu sayfayı farklı bir yolla ister, uygulama ona 405 der.</p></div>
+    </details>
+
+    <details class="trouble"><summary><code>502 Bad Gateway</code> (tarayıcıda)</summary>
+      <div class="body"><p><b>Sebep:</b> Uygulama durmuş.<br><b>Çözüm:</b></p>
+        <div class="cmd"><button class="copy">Kopyala</button><pre data-cmd>systemctl restart aslanelektrik</pre></div></div>
+    </details>
+
+    <details class="trouble"><summary><code>Too many redirects</code> (tarayıcıda)</summary>
+      <div class="body"><p><b>Sebep:</b> Cloudflare SSL modu <b>Flexible</b>.<br><b>Çözüm:</b> Cloudflare → SSL/TLS → <b>Full</b>.</p></div>
+    </details>
+
+    <details class="trouble"><summary>Let's Encrypt sertifika alamıyor</summary>
+      <div class="body"><p><b>Sebep:</b> Bulut turuncu ya da klasör yolu yanlış.<br><b>Çözüm:</b> Cloudflare'de bulutları <span class="grey">gri</span> yapın. Config'teki <code>root</code> yolunun sitenin Website path'iyle aynı olduğunu kontrol edin.</p></div>
+    </details>
+
+    <details class="trouble"><summary>Telefonda barkod kamerası açılmıyor</summary>
+      <div class="body"><p><b>Çözüm:</b> Adresi <code>https://</code> ile açın. Kamera sadece güvenli bağlantıda çalışır.</p></div>
+    </details>
+
+    <details class="trouble"><summary>Değişiklikler sitede görünmüyor</summary>
+      <div class="body"><p><b>Çözüm:</b> <kbd>Ctrl</kbd>+<kbd>F5</kbd>. Olmazsa Cloudflare → <b>Caching → Configuration → Purge Everything</b>.</p></div>
+    </details>
+
+    <h3 style="margin-top:26px">💾 Yedekleme</h3>
+    <ul>
+      <li><b>Veritabanı:</b> aaPanel → Databases → PgSQL → <code>aslan</code> → <b>Backup</b>. Otomatik yedek için aaPanel → <b>Cron</b> → <i>Backup Database</i>.</li>
+      <li><b>Fotoğraflar ve belgeler:</b> <code>/www/wwwroot/aslanelektrik/data/uploads</code> → sağ tık → <b>Compress</b> → indir.</li>
+      <li>Yedekleri ara sıra bilgisayara ya da Drive'a da indirin.</li>
+    </ul>
+  </section>
+
+  <footer>Aslaneroğlu Elektrik · Canlıya alma rehberi · Yazdırmak için <kbd>Ctrl</kbd>+<kbd>P</kbd></footer>
+</main>
+
+<script>
+(function () {
+  // Sekmeler
+  function show(id) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === id));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === id));
+  }
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => show(t.dataset.tab)));
+  document.querySelectorAll('[data-goto]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); show(a.dataset.goto); scrollTo(0, 0); }));
+
+  // Şifre yer tutucuları (yalnızca bellekte; hiçbir yere kaydedilmez)
+  const vals = { ROOT: '', DB: '', ADMIN: '' };
+  const names = { ROOT: 'ROOT_SIFRESI', DB: 'DB_SIFRESI', ADMIN: 'ADMIN_SIFRESI' };
+  const cmds = [...document.querySelectorAll('pre[data-cmd]')];
+  cmds.forEach(p => p.dataset.src = p.textContent);
+  const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  function render() {
+    cmds.forEach(p => {
+      p.innerHTML = esc(p.dataset.src).replace(/\{\{(ROOT|DB|ADMIN)\}\}/g, (_, k) =>
+        vals[k] ? '<span class="val">' + esc(vals[k]) + '</span>' : '<span class="ph">' + names[k] + '</span>');
+    });
+  }
+  document.querySelectorAll('[data-key]').forEach(i => i.addEventListener('input', () => { vals[i.dataset.key] = i.value.trim(); render(); }));
+  render();
+
+  // Kopyala
+  document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', async () => {
+    const text = b.parentElement.querySelector('pre').innerText;
+    try { await navigator.clipboard.writeText(text); }
+    catch { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+    b.textContent = 'Kopyalandı ✓'; b.classList.add('ok');
+    setTimeout(() => { b.textContent = 'Kopyala'; b.classList.remove('ok'); }, 1600);
+  }));
+
+  // "Yaptım" işaretleri ve ilerleme (yalnızca işaretler hatırlanır)
+  document.querySelectorAll('.panel').forEach(panel => {
+    const boxes = [...panel.querySelectorAll('.check input')];
+    const key = 'ae-rehber-' + panel.id;
+    let saved = [];
+    try { saved = JSON.parse(localStorage.getItem(key) || '[]'); } catch {}
+    function update() {
+      const done = boxes.filter(b => b.checked).length;
+      boxes.forEach(b => b.closest('.step').classList.toggle('done', b.checked));
+      const bar = panel.querySelector('.bar i'), pct = panel.querySelector('.pct');
+      if (bar) bar.style.width = (boxes.length ? done / boxes.length * 100 : 0) + '%';
+      if (pct) pct.textContent = done + '/' + boxes.length;
+      try { localStorage.setItem(key, JSON.stringify(boxes.map(b => b.checked))); } catch {}
+    }
+    boxes.forEach((b, i) => { b.checked = !!saved[i]; b.addEventListener('change', update); });
+    update();
+  });
+})();
+</script>
+</body>
+</html>
