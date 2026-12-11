@@ -38,9 +38,21 @@
                         @if (!tpl) { <td>@q.DisplayCustomer</td><td class="small nowrap">@Tr.Date(q.CreatedAt)</td> }
                         <td class="right nowrap strong">@Tr.Money(q.GrandTotal)</td>
                         <td class="right @(q.MarginPercent < 0 ? "bad" : q.MarginPercent < 20 ? "warn" : "ok")">%@Tr.Num(q.MarginPercent)</td>
-                        @if (!tpl) { <td><span class="chip chip--@Tr.Css(q.Status)">@Tr.Label(q.Status)</span></td> }
-                        <td class="actions">
+                        @if (!tpl)
+                        {
+                            <td>
+                                <form method="post" action="/panel/teklifler/@q.Id/durum" class="inline-form">
+                                    <select class="status-select status-select--@Tr.Css(q.Status)" name="status" data-autosubmit aria-label="Durum">
+                                        @foreach (var s in Enum.GetValues<QuoteStatus>()) { <option value="@s" selected="@(q.Status == s)">@Tr.Label(s)</option> }
+                                    </select>
+                                </form>
+                            </td>
+                        }
+                        <td class="actions nowrap">
                             @if (tpl) { <a class="btn btn--sm" href="/panel/teklifler/yeni?sablon=@q.Id"><i class="fas fa-magic"></i>Bu şablondan teklif</a> }
+                            else { <a class="btn btn--sm btn--icon" href="/panel/teklifler/@q.Id/yazdir" target="_blank" title="Yazdır / PDF" aria-label="Yazdır"><i class="fas fa-print"></i></a> }
+                            <a class="btn btn--sm btn--icon" href="/panel/teklifler/@q.Id/duzenle" title="Düzenle" aria-label="Düzenle"><i class="fas fa-pen"></i></a>
+                            <form method="post" action="/panel/teklifler/@q.Id/sil" class="inline-form" data-confirm="“@q.Title” silinsin mi?"><button class="btn btn--sm btn--ghost btn--icon" title="Sil" aria-label="Sil"><i class="fas fa-trash"></i></button></form>
                         </td>
                     </tr>
                 }

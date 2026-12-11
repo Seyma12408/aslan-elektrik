@@ -18,6 +18,15 @@ public abstract class PanelController : Controller
     /// <summary>datetime-local alanı (İstanbul saati) → UTC</summary>
     protected static DateTime? LocalToUtc(DateTime? local) => local is null ? null : Tr.ToUtc(local.Value);
 
+    /// <summary>Silme sonrası: listeden gelindiyse listeye (filtre ve sayfa korunur), silinen kaydın sayfasından gelindiyse varsayılan listeye.</summary>
+    protected IActionResult BackToList(string list, string deletedPage)
+    {
+        var r = Request.Headers.Referer.ToString();
+        if (Uri.TryCreate(r, UriKind.Absolute, out var u) && u.Host == Request.Host.Host && u.AbsolutePath != deletedPage && !u.AbsolutePath.StartsWith(deletedPage + "/"))
+            return Redirect(u.PathAndQuery);
+        return Redirect(list);
+    }
+
     protected IActionResult BackTo(string fallback)
     {
         var r = Request.Headers.Referer.ToString();

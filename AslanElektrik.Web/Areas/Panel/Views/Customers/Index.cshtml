@@ -24,7 +24,7 @@
     else
     {
         <div class="table-wrap"><table class="table">
-            <thead><tr><th>Müşteri</th><th>Telefon</th><th>Adres</th><th class="right">İş</th><th>Son iş</th></tr></thead>
+            <thead><tr><th>Müşteri</th><th>Telefon</th><th>Adres</th><th class="right">İş</th><th>Son iş</th><th></th></tr></thead>
             <tbody>
                 @foreach (var r in Model)
                 {
@@ -35,6 +35,11 @@
                         <td class="small">@r.Customer.Address @(r.Customer.District is null ? "" : "· " + r.Customer.District)</td>
                         <td class="right">@r.Jobs</td>
                         <td class="nowrap small">@Tr.Date(r.LastJob)</td>
+                        <td class="actions nowrap">
+                            <a class="btn btn--sm btn--icon" href="/panel/isler/yeni?musteri=@r.Customer.Id" title="Bu müşteriye iş aç" aria-label="Yeni iş"><i class="fas fa-plus"></i></a>
+                            <a class="btn btn--sm btn--icon" href="/panel/musteriler/@r.Customer.Id/duzenle" title="Düzenle" aria-label="Düzenle"><i class="fas fa-pen"></i></a>
+                            <form method="post" action="/panel/musteriler/@r.Customer.Id/sil" class="inline-form" data-confirm="“@r.Customer.Name” silinsin mi? İş emirleri ve teklifleri silinmez, müşteri adı üzerlerinde kalır."><button class="btn btn--sm btn--ghost btn--icon" title="Sil" aria-label="Sil"><i class="fas fa-trash"></i></button></form>
+                        </td>
                     </tr>
                 }
             </tbody>

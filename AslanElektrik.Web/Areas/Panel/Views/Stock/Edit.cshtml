@@ -22,7 +22,7 @@
             }
         </div>
         <datalist id="unitList"><option value="adet"></option><option value="m"></option><option value="paket"></option><option value="kutu"></option><option value="top"></option><option value="kg"></option><option value="takım"></option></datalist>
-        <datalist id="catList"><option value="Kablo"></option><option value="Sigorta / şalter"></option><option value="Priz / anahtar"></option><option value="Aydınlatma"></option><option value="Pano"></option><option value="Boru / kanal"></option><option value="Topraklama"></option><option value="Zayıf akım"></option><option value="Sarf"></option></datalist>
+        <datalist id="catList">@foreach (var c in (List<string>)ViewData["CategoryOptions"]!) { <option value="@c"></option> }</datalist>
         <div class="form-actions" style="margin-top:14px">
             <a class="btn" href="@(isNew ? "/panel/stok" : $"/panel/stok/urun/{Model.Id}")">Vazgeç</a>
             <button class="btn btn--primary"><i class="fas fa-save"></i>Kaydet</button>

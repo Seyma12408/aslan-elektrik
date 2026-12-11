@@ -77,7 +77,8 @@ body.dp { background: var(--bg); padding-bottom: calc(76px + env(safe-area-inset
 .scan-guide::after { content: "Barkodu bu çerçeveye getirin"; position: absolute; left: 0; right: 0; bottom: -30px; text-align: center; color: #fff; font-size: 13px; font-weight: 600; text-shadow: 0 1px 3px #000; }
 .scan-cambar { display: flex; gap: 8px; margin-bottom: 10px; }
 .scan-cam { flex: 1; width: 100%; height: 56px; border-radius: 14px; font-size: 16px; }
-.scan-photo { display: flex; width: 100%; height: 48px; border-radius: 14px; font-size: 15px; margin-bottom: 10px; cursor: pointer; }
+.scan-photo { display: flex; width: 100%; height: 48px; border-radius: 14px; font-size: 15px; margin-bottom: 4px; cursor: pointer; }
+.scan-photo-hint { margin: 0 2px 12px; font-size: 12px; }
 .scan-photo.is-busy { opacity: .6; pointer-events: none; }
 .scan-torch { width: 56px; height: 56px; border-radius: 14px; font-size: 18px; flex-shrink: 0; }
 .scan-torch[hidden] { display: none; }

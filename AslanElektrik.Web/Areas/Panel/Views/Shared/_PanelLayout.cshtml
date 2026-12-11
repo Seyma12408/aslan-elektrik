@@ -66,6 +66,20 @@
             <a href="/" target="_blank"><i class="fas fa-external-link-alt"></i>Siteyi görüntüle</a>
         </div>
     </aside>
+    <script>
+        // Sol menü, sayfa değişince kaldığı yerde kalsın (başa dönmesin)
+        (function () {
+            var side = document.getElementById("vpSide");
+            try {
+                var y = sessionStorage.getItem("vp-side");
+                if (y !== null) side.scrollTop = +y;
+                else { var a = side.querySelector(".vp-nav a.is-active"); if (a && a.offsetTop > side.clientHeight - 80) side.scrollTop = a.offsetTop - side.clientHeight / 2; }
+            } catch (e) { }
+            var save = function () { try { sessionStorage.setItem("vp-side", side.scrollTop); } catch (e) { } };
+            side.addEventListener("click", save);
+            window.addEventListener("pagehide", save);
+        })();
+    </script>
     <div class="vp-scrim" data-side-close></div>
 
     <div class="vp-main">

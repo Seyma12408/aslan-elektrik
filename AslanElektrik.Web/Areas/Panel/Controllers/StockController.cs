@@ -15,6 +15,15 @@ public class StockController(AppDbContext db, StockService stock) : PanelControl
     private Task<List<StockLocation>> Locations(bool all = false) =>
         db.StockLocations.Include(l => l.AssignedUser).Where(l => all || l.IsActive).OrderBy(l => l.Kind == LocationKind.Arac).ThenBy(l => l.Sort).ThenBy(l => l.Name).ToListAsync();
 
+    public static readonly string[] DefaultCategories = ["Kablo", "Anahtar & Priz", "Sigorta & Pano", "Aydınlatma", "Boru & Kanal", "Topraklama", "Zayıf Akım", "Sarf", "Diğer"];
+
+    private async Task Lookups()
+    {
+        ViewData["Locations"] = await Locations();
+        var used = await db.Products.Where(p => p.Category != null && p.IsActive).Select(p => p.Category!).Distinct().ToListAsync();
+        ViewData["CategoryOptions"] = DefaultCategories.Concat(used).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c).ToList();
+    }
+
     [HttpGet("")]
     public async Task<IActionResult> Index(string? q, string? kategori, bool kritik = false, bool arsiv = false)
     {
@@ -27,7 +36,7 @@ public class StockController(AppDbContext db, StockService stock) : PanelControl
         if (!string.IsNullOrEmpty(kategori)) query = query.Where(p => p.Category == kategori);
         var list = await query.OrderBy(p => p.Name).ToListAsync();
         if (kritik) list = list.Where(p => p.MinStock > 0 && p.TotalStock <= p.MinStock).ToList();
-        ViewData["Locations"] = await Locations();
+        await Lookups();
         ViewData["Categories"] = await db.Products.Where(p => p.Category != null && p.IsActive).Select(p => p.Category!).Distinct().OrderBy(c => c).ToListAsync();
         ViewData["Q"] = q; ViewData["Category"] = kategori; ViewData["Critical"] = kritik; ViewData["Archive"] = arsiv;
         ViewData["ArchivedCount"] = await db.Products.CountAsync(p => !p.IsActive);
@@ -61,7 +70,7 @@ public class StockController(AppDbContext db, StockService stock) : PanelControl
     [HttpGet("urun/yeni")]
     public async Task<IActionResult> Create(string? barkod)
     {
-        ViewData["Locations"] = await Locations();
+        await Lookups();
         ViewData["Title"] = "Yeni ürün";
         return View("Edit", new Product { Barcode = barkod });
     }
@@ -70,7 +79,7 @@ public class StockController(AppDbContext db, StockService stock) : PanelControl
     public async Task<IActionResult> Create(Product form, decimal? initialQty, int? initialLocation)
     {
         var p = new Product();
-        if (!await Bind(p)) { ViewData["Locations"] = await Locations(); ViewData["Title"] = "Yeni ürün"; return View("Edit", p); }
+        if (!await Bind(p)) { await Lookups(); ViewData["Title"] = "Yeni ürün"; return View("Edit", p); }
         await using var tx = await db.Database.BeginTransactionAsync();
         db.Products.Add(p);
         await db.SaveChangesAsync();
@@ -89,7 +98,7 @@ public class StockController(AppDbContext db, StockService stock) : PanelControl
     {
         var p = await db.Products.FindAsync(id);
         if (p is null) return NotFound();
-        ViewData["Locations"] = await Locations();
+        await Lookups();
         ViewData["Title"] = $"{p.Name} düzenle";
         return View(p);
     }
@@ -99,7 +108,7 @@ public class StockController(AppDbContext db, StockService stock) : PanelControl
     {
         var p = await db.Products.FindAsync(id);
         if (p is null) return NotFound();
-        if (!await Bind(p)) { ViewData["Locations"] = await Locations(); ViewData["Title"] = $"{p.Name} düzenle"; return View(p); }
+        if (!await Bind(p)) { await Lookups(); ViewData["Title"] = $"{p.Name} düzenle"; return View(p); }
         p.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
         Success("Ürün güncellendi.");
@@ -126,7 +135,7 @@ public class StockController(AppDbContext db, StockService stock) : PanelControl
     {
         var p = await db.Products.Include(x => x.Levels).ThenInclude(l => l.Location).FirstOrDefaultAsync(x => x.Id == id);
         if (p is null) return NotFound();
-        ViewData["Locations"] = await Locations();
+        await Lookups();
         ViewData["Movements"] = await db.StockMovements.Include(m => m.Location).Include(m => m.User).Include(m => m.Job)
             .Where(m => m.ProductId == id).OrderByDescending(m => m.Id).Take(100).ToListAsync();
         ViewData["Title"] = p.Name;

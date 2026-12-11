@@ -222,7 +222,7 @@ public class QuotesController(AppDbContext db, Numbering numbering, JobService j
         if (status == QuoteStatus.Gonderildi) q.SentAt ??= DateTime.UtcNow;
         await db.SaveChangesAsync();
         Success($"Teklif durumu: {Tr.Label(status)}");
-        return Redirect($"/panel/teklifler/{id}");
+        return BackTo($"/panel/teklifler/{id}");
     }
 
     /// <summary>WhatsApp ile gönder: durumu "gönderildi" yapar ve özet mesajla WhatsApp'ı açar.</summary>
@@ -309,10 +309,11 @@ public class QuotesController(AppDbContext db, Numbering numbering, JobService j
     {
         var q = await db.Quotes.FindAsync(id);
         if (q is null) return NotFound();
-        if (q.JobId != null) { Error("İşe dönüşmüş teklif silinemez."); return Redirect($"/panel/teklifler/{id}"); }
+        // İşe dönüşmüşse iş emri kalır, yalnızca teklif bağlantısı kalkar
+        await db.Jobs.Where(j => j.QuoteId == id).ExecuteUpdateAsync(s => s.SetProperty(j => j.QuoteId, (int?)null));
         db.Quotes.Remove(q);
         await db.SaveChangesAsync();
-        Success("Teklif silindi.");
-        return Redirect(q.IsTemplate ? "/panel/teklifler?sablon=true" : "/panel/teklifler");
+        Success(q.IsTemplate ? "Şablon silindi." : $"{q.No} silindi.");
+        return BackToList(q.IsTemplate ? "/panel/teklifler?sablon=true" : "/panel/teklifler", $"/panel/teklifler/{id}");
     }
 }

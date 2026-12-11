@@ -512,3 +512,11 @@ dialog.modal::backdrop { background: rgba(11, 21, 38, .55); backdrop-filter: blu
 .demo-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .demo-bar > span { flex: 1; min-width: 240px; }
 .demo-bar form { margin: 0; }
+
+/* Listede durum değiştirme: çip görünümlü açılır menü */
+.status-select { --cc: #64748b; appearance: none; -webkit-appearance: none; border: 0; border-radius: 999px; padding: 4px 26px 4px 12px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+    color: var(--cc); background: color-mix(in srgb, var(--cc) 12%, #fff) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%2364748b'/%3E%3C/svg%3E") no-repeat right 10px center; }
+.status-select:focus { outline: 2px solid color-mix(in srgb, var(--cc) 40%, transparent); }
+.status-select--gray { --cc: #64748b; } .status-select--slate { --cc: #334e7c; } .status-select--blue { --cc: var(--blue); }
+.status-select--amber { --cc: #c27803; } .status-select--green { --cc: var(--green); } .status-select--red { --cc: var(--red); } .status-select--violet { --cc: var(--violet); }
+.status-select option { color: var(--ink); background: #fff; }

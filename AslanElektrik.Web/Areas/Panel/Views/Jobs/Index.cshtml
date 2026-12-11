@@ -46,7 +46,7 @@
     {
         <div class="table-wrap">
             <table class="table">
-                <thead><tr><th>No</th><th>İş</th><th>Müşteri</th><th>Teknisyen</th><th>Planlanan</th><th>Durum</th></tr></thead>
+                <thead><tr><th>No</th><th>İş</th><th>Müşteri</th><th>Teknisyen</th><th>Planlanan</th><th>Durum</th><th></th></tr></thead>
                 <tbody>
                     @foreach (var j in Model.Jobs)
                     {
@@ -63,7 +63,17 @@
                                 else { <span class="muted">—</span> }
                             </td>
                             <td class="nowrap">@(j.ScheduledStart is null ? "—" : Tr.DateTimeText(j.ScheduledStart))</td>
-                            <td><span class="chip chip--@Tr.Css(j.Status)">@Tr.Label(j.Status)</span></td>
+                            <td>
+                                <form method="post" action="/panel/isler/@j.Id/durum" class="inline-form">
+                                    <select class="status-select status-select--@Tr.Css(j.Status)" name="status" data-autosubmit aria-label="Durum">
+                                        @foreach (var s in Enum.GetValues<JobStatus>()) { <option value="@s" selected="@(j.Status == s)">@Tr.Label(s)</option> }
+                                    </select>
+                                </form>
+                            </td>
+                            <td class="actions nowrap">
+                                <a class="btn btn--sm btn--icon" href="/panel/isler/@j.Id/duzenle" title="Düzenle" aria-label="Düzenle"><i class="fas fa-pen"></i></a>
+                                <form method="post" action="/panel/isler/@j.Id/sil" class="inline-form" data-confirm="@j.No “@j.Title” silinsin mi? Stoktan düşülen malzemeler stoğa geri eklenir."><button class="btn btn--sm btn--ghost btn--icon" title="Sil" aria-label="Sil"><i class="fas fa-trash"></i></button></form>
+                            </td>
                         </tr>
                     }
                 </tbody>

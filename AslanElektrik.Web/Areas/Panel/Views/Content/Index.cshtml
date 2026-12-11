@@ -12,7 +12,8 @@
                     <td><a class="row-link" href="/panel/site/hizmet/@s.Id">@s.Title</a><div class="small muted">@s.Summary</div></td>
                     <td class="small"><a href="/hizmetler/@s.Slug" target="_blank">/hizmetler/@s.Slug</a></td>
                     <td>@if (s.IsActive) { <span class="chip chip--green">Yayında</span> } else { <span class="chip chip--gray">Gizli</span> }</td>
-                    <td class="actions"><a class="btn btn--sm" href="/panel/site/hizmet/@s.Id"><i class="fas fa-pen"></i></a></td>
+                    <td class="actions nowrap"><a class="btn btn--sm btn--icon" href="/panel/site/hizmet/@s.Id" title="Düzenle" aria-label="Düzenle"><i class="fas fa-pen"></i></a>
+                        <form method="post" action="/panel/site/hizmet/@s.Id/sil" class="inline-form" data-confirm="“@s.Title” hizmeti siteden silinsin mi? Sadece gizlemek için düzenleyip “Yayında” işaretini kaldırabilirsiniz."><button class="btn btn--sm btn--ghost btn--icon" title="Sil" aria-label="Sil"><i class="fas fa-trash"></i></button></form></td>
                 </tr>
             }
         </tbody>

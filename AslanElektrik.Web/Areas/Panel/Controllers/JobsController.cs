@@ -216,7 +216,7 @@ public class JobsController(AppDbContext db, JobService jobs, SiteSettings setti
             Success($"Durum: {Tr.Label(status)}");
         }
         catch (JobException ex) { Error(ex.Message); }
-        return Redirect($"/panel/isler/{id}");
+        return BackTo($"/panel/isler/{id}");
     }
 
     [HttpPost("{id:int}/kontrol/{itemId:int}")]
@@ -376,19 +376,18 @@ public class JobsController(AppDbContext db, JobService jobs, SiteSettings setti
     {
         var job = await db.Jobs.Include(j => j.Materials).Include(j => j.Photos).FirstOrDefaultAsync(j => j.Id == id);
         if (job is null) return NotFound();
-        if (!IsAdmin) { Error("İş emrini yalnızca yönetici silebilir. Bunun yerine iptal edebilirsiniz."); return Redirect($"/panel/isler/{id}"); }
-        if (job.Materials.Any(m => m.ProductId != null))
-        {
-            Error("Stoktan düşülen malzemesi olan iş silinemez. Önce malzemeleri kaldırın (stok iade edilir) ya da işi iptal edin.");
-            return Redirect($"/panel/isler/{id}");
-        }
+        if (!IsAdmin) { Error("İş emrini yalnızca yönetici silebilir. Bunun yerine iptal edebilirsiniz."); return BackTo($"/panel/isler/{id}"); }
+        // Stoktan düşülen malzemeler stoğa iade edilir
+        foreach (var m in job.Materials.Where(m => m.ProductId != null && m.LocationId != null).ToList())
+            await jobs.RemoveMaterialAsync(id, m.Id, UserId);
+        await db.Quotes.Where(q => q.JobId == id).ExecuteUpdateAsync(s => s.SetProperty(q => q.JobId, (int?)null));
         foreach (var p in job.Photos) files.Delete(p.Path);
         await db.StockMovements.Where(m => m.JobId == id).ExecuteUpdateAsync(s => s.SetProperty(m => m.JobId, (int?)null));
         await db.ContactRequests.Where(r => r.JobId == id).ExecuteUpdateAsync(s => s.SetProperty(r => r.JobId, (int?)null));
         db.Jobs.Remove(job);
         await db.SaveChangesAsync();
         Success($"{job.No} silindi.");
-        return Redirect("/panel/isler");
+        return BackToList("/panel/isler", $"/panel/isler/{id}");
     }
 
     private Task<List<AppUser>> Technicians() =>

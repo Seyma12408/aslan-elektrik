@@ -41,7 +41,7 @@
                     var low = p.MinStock > 0 && p.TotalStock <= p.MinStock;
                     <tr>
                         <td><a class="row-link" href="/panel/stok/urun/@p.Id">@p.Name</a>
-                            <div class="small muted">@(p.Barcode is null ? "" : p.Barcode + " · ")@p.Brand@(p.Shelf is null ? "" : " · Raf " + p.Shelf)</div></td>
+                            <div class="small muted">@string.Join(" · ", new[] { p.Barcode, p.Category, p.Brand, p.Shelf is null ? null : "Raf " + p.Shelf }.Where(x => !string.IsNullOrWhiteSpace(x)))</div></td>
                         @foreach (var l in showLocs)
                         {
                             var lv = p.Levels.FirstOrDefault(x => x.LocationId == l.Id);

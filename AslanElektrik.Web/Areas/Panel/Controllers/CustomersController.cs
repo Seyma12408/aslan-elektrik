@@ -159,15 +159,14 @@ public class CustomersController(AppDbContext db) : PanelController
     {
         var c = await db.Customers.FindAsync(id);
         if (c is null) return NotFound();
-        if (await db.Jobs.AnyAsync(j => j.CustomerId == id) || await db.Quotes.AnyAsync(q => q.CustomerId == id))
-        {
-            Error("İş emri veya teklifi olan müşteri silinemez.");
-            return Redirect($"/panel/musteriler/{id}");
-        }
+        // İş emirleri ve teklifler silinmez: müşteri adı/telefonu üzerlerinde kalır, bağlantı kalkar
+        await db.Quotes.Where(q => q.CustomerId == id && q.CustomerName == null).ExecuteUpdateAsync(s => s.SetProperty(q => q.CustomerName, c.Name));
+        await db.Quotes.Where(q => q.CustomerId == id && q.CustomerPhone == null).ExecuteUpdateAsync(s => s.SetProperty(q => q.CustomerPhone, c.Phone));
+        await db.Jobs.Where(j => j.CustomerId == id && j.ContactPhone == null).ExecuteUpdateAsync(s => s.SetProperty(j => j.ContactPhone, c.Phone));
         db.Customers.Remove(c);
         await db.SaveChangesAsync();
-        Success("Müşteri silindi.");
-        return Redirect("/panel/musteriler");
+        Success($"“{c.Name}” silindi.");
+        return BackToList("/panel/musteriler", $"/panel/musteriler/{id}");
     }
 
     [HttpGet("csv")]

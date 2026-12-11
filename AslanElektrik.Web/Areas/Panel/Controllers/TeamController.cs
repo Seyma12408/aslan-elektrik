@@ -85,6 +85,33 @@ public class TeamController(AppDbContext db, UserManager<AppUser> users) : Panel
             x.LockoutEnabled = true;
         }
     }
+
+    /// <summary>Kullanıcıyı siler; geçmişte işi/stok hareketi/ölçümü olan kullanıcı ise kayıtlar bozulmasın diye pasifleştirilir.</summary>
+    [HttpPost("{id}/sil")]
+    public async Task<IActionResult> Delete(string id)
+    {
+        var u = await users.FindByIdAsync(id);
+        if (u is null) return NotFound();
+        if (u.Id == UserId) { Error("Kendi hesabınızı silemezsiniz."); return Redirect("/panel/ekip"); }
+
+        var hasHistory = await db.Jobs.AnyAsync(j => j.TechnicianId == id)
+                      || await db.StockMovements.AnyAsync(m => m.UserId == id)
+                      || await db.Measurements.AnyAsync(m => m.MeasuredById == id);
+        if (hasHistory)
+        {
+            u.IsActive = false;
+            await users.UpdateAsync(u);
+            await users.UpdateSecurityStampAsync(u);
+            await db.StockLocations.Where(l => l.AssignedUserId == id).ExecuteUpdateAsync(s => s.SetProperty(l => l.AssignedUserId, (string?)null));
+            Success($"{u.FullName} geçmiş iş/stok kayıtlarında geçtiği için silinmedi, pasifleştirildi. Artık giriş yapamaz.");
+            return Redirect("/panel/ekip");
+        }
+
+        var r = await users.DeleteAsync(u);
+        if (!r.Succeeded) { Error(string.Join(" ", r.Errors.Select(e => e.Description))); return Redirect("/panel/ekip"); }
+        Success($"{u.FullName} silindi.");
+        return Redirect("/panel/ekip");
+    }
 }
 
 /// <summary>Canlı saha haritası: saha uygulamasından gelen son konumlar ve bugünkü işler.</summary>

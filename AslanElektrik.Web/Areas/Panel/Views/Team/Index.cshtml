@@ -1,3 +1,4 @@
+@using System.Security.Claims
 @model List<AslanElektrik.Web.Areas.Panel.Controllers.TeamRow>
 <div class="page-head">
     <div><h1>Ekip & Yetkiler</h1><p>Yönetici: her şey · Ofis: panel (ayarlar ve ekip hariç) · Teknisyen: yalnızca saha/depo uygulaması</p></div>
@@ -18,7 +19,11 @@
                     <td class="small">@(u.LastSeenAt is null ? "—" : Tr.Ago(u.LastSeenAt.Value))</td>
                     <td>@if (u.IsActive) { <span class="chip chip--green">Etkin</span> } else { <span class="chip chip--gray">Pasif</span> }</td>
                     <td class="actions"><button class="btn btn--sm" data-dialog="#uDlg" data-fill-id="@u.Id" data-fill-user-name="@u.UserName" data-fill-full-name="@u.FullName" data-fill-title="@u.Title"
-                            data-fill-role="@r.Role" data-fill-color="@u.Color" data-fill-is-technician="@(u.IsTechnician ? "true" : "false")" data-fill-phone="@u.PhoneNumber" data-fill-is-active="@(u.IsActive ? "true" : "false")"><i class="fas fa-pen"></i>Düzenle</button></td>
+                            data-fill-role="@r.Role" data-fill-color="@u.Color" data-fill-is-technician="@(u.IsTechnician ? "true" : "false")" data-fill-phone="@u.PhoneNumber" data-fill-is-active="@(u.IsActive ? "true" : "false")"><i class="fas fa-pen"></i>Düzenle</button>
+                        @if (u.Id != User.FindFirstValue(ClaimTypes.NameIdentifier))
+                        {
+                            <form method="post" action="/panel/ekip/@u.Id/sil" class="inline-form" data-confirm="@u.FullName silinsin mi? Geçmiş işleri/stok hareketleri varsa silinmez, pasifleştirilir."><button class="btn btn--sm btn--ghost btn--icon" title="Sil" aria-label="Sil"><i class="fas fa-trash"></i></button></form>
+                        }</td>
                 </tr>
             }
         </tbody>

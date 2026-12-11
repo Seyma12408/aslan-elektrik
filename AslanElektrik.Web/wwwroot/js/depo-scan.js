@@ -91,7 +91,7 @@
         }
     }
 
-    const CATS = ["Kablo", "Anahtar & Priz", "Sigorta & Pano", "Aydınlatma", "Sarf", "Topraklama", "Diğer"];
+    const CATS = ["Kablo", "Anahtar & Priz", "Sigorta & Pano", "Aydınlatma", "Boru & Kanal", "Topraklama", "Zayıf Akım", "Sarf", "Diğer"];
     function renderNotFound(barcode) {
         current = null;
         const card = document.createElement("div");
@@ -281,15 +281,15 @@
     }
     function camError(text) { readerEl.hidden = true; camNote.hidden = false; camNote.textContent = text; }
     async function startCamera() {
-        if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) { camError("Kamera yalnızca https bağlantıda çalışır. Barkodu elle yazabilir veya “Fotoğraf çekerek okut” düğmesini kullanabilirsiniz."); return; }
+        if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) { camError("Kamera yalnızca https bağlantıda çalışır. Barkodu elle yazabilir veya “Fotoğraf seçerek okut” düğmesini kullanabilirsiniz."); return; }
         const det = await getDetector().catch(() => null);
-        if (!det) { camError("Bu tarayıcıda canlı okuma desteklenmiyor. “Fotoğraf çekerek okut” düğmesini kullanın."); return; }
+        if (!det) { camError("Bu tarayıcıda canlı okuma desteklenmiyor. “Fotoğraf seçerek okut” düğmesini kullanın."); return; }
         try {
             stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
         } catch (err) {
             camError(err?.name === "NotAllowedError"
                 ? "Kamera izni verilmedi. Tarayıcı / telefon ayarlarından bu siteye kamera izni verip sayfayı yenileyin."
-                : "Kamera açılamadı (" + (err?.message || err) + "). “Fotoğraf çekerek okut” düğmesini deneyin.");
+                : "Kamera açılamadı (" + (err?.message || err) + "). “Fotoğraf seçerek okut” düğmesini deneyin.");
             return;
         }
         const track = stream.getVideoTracks()[0];
@@ -384,9 +384,9 @@
         try {
             const code = await decodeImage(file);
             if (code) lookup({ barcode: code });
-            else { beep(false); vpToast("Fotoğrafta barkod bulunamadı. Barkodu ortalayıp yakından, net çekin.", "err"); }
+            else { beep(false); vpToast("Fotoğrafta barkod bulunamadı. Barkodun net ve tamamen göründüğü bir fotoğraf seçin.", "err"); }
         } catch (e) { beep(false); vpToast("Fotoğraf okunamadı: " + (e?.message || e), "err"); }
-        finally { photoBtn.classList.remove("is-busy"); photoBtn.querySelector("span").textContent = "Fotoğraf çekerek okut"; }
+        finally { photoBtn.classList.remove("is-busy"); photoBtn.querySelector("span").textContent = "Fotoğraf seçerek okut"; }
     });
     result.addEventListener("click", (e) => { if (e.target.closest("[data-next]")) scanAgain(); });
     document.addEventListener("visibilitychange", () => { if (document.hidden && running) stopCamera(); });
