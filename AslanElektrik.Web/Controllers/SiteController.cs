@@ -20,7 +20,7 @@ public class ContactForm
     public string? ReturnTo { get; set; }
 }
 
-public class SiteController(AppDbContext db) : Controller
+public class SiteController(AppDbContext db, SiteSettings settings, Mailer mailer) : Controller
 {
     private Task<List<SiteService>> ActiveServices() =>
         db.SiteServices.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.Sort).ThenBy(s => s.Id).ToListAsync();
@@ -88,7 +88,7 @@ public class SiteController(AppDbContext db) : Controller
             TempData["Error"] = "Lütfen adınızı ve geçerli bir telefon numarası girin.";
             return Redirect(back);
         }
-        db.ContactRequests.Add(new ContactRequest
+        var req = new ContactRequest
         {
             Name = Cut(name, 100)!,
             Phone = Cut(phone, 30)!,
@@ -97,8 +97,31 @@ public class SiteController(AppDbContext db) : Controller
             Message = Cut(form.Message, 3000),
             IsUrgent = form.Urgent,
             Ip = HttpContext.Connection.RemoteIpAddress?.ToString(),
-        });
+        };
+        db.ContactRequests.Add(req);
         await db.SaveChangesAsync();
+
+        // info@ adresine bildirim (arka planda; mail gitmese de talep panelde durur)
+        var s = await settings.AllAsync();
+        var body = new StringBuilder()
+            .AppendLine("Web sitesindeki iletişim formundan yeni talep geldi.")
+            .AppendLine()
+            .AppendLine($"Ad Soyad : {req.Name}")
+            .AppendLine($"Telefon  : {req.Phone}")
+            .AppendLine($"E-posta  : {req.Email ?? "-"}")
+            .AppendLine($"Hizmet   : {req.ServiceName ?? "-"}")
+            .AppendLine($"Acil     : {(req.IsUrgent ? "EVET" : "Hayır")}")
+            .AppendLine()
+            .AppendLine("Mesaj:")
+            .AppendLine(req.Message ?? "-")
+            .AppendLine()
+            .AppendLine($"Panelde görmek için: {Request.Scheme}://{Request.Host}/panel")
+            .ToString();
+        mailer.Enqueue(new OutgoingMail(
+            To: s.Get("notify_email"),
+            Subject: $"{(req.IsUrgent ? "[ACİL] " : "")}Yeni talep: {req.Name} - {req.Phone}",
+            Body: body,
+            ReplyTo: req.Email));
         TempData["Success"] = "Talebiniz bize ulaştı. En kısa sürede sizi arayacağız.";
         return Redirect(back);
     }

@@ -73,6 +73,9 @@ builder.Services.AddScoped<Numbering>();
 builder.Services.AddScoped<JobService>();
 builder.Services.AddScoped<DemoData>();
 builder.Services.AddSingleton<FileStorage>();
+builder.Services.AddSingleton(config.GetSection("Mail").Get<MailOptions>() ?? new MailOptions());
+builder.Services.AddSingleton<Mailer>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<Mailer>());
 
 builder.Services.AddRateLimiter(o =>
 {
